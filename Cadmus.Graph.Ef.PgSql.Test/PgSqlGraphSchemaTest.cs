@@ -66,8 +66,10 @@ public sealed class PgSqlGraphSchemaTest
         {
             HashSet<string> before = await GetIndexesAsync();
 
-            await PgSqlGraphSchema.ApplyAsync(ConnectionString);
-            await PgSqlGraphSchema.ApplyAsync(ConnectionString);
+            await PgSqlGraphSchema.ApplyAsync(ConnectionString,
+                cancel: TestContext.Current.CancellationToken);
+            await PgSqlGraphSchema.ApplyAsync(ConnectionString,
+                cancel: TestContext.Current.CancellationToken);
 
             Assert.Equal(before, await GetIndexesAsync());
             Assert.Contains("uri_lookup_uri_lower_idx", before);
@@ -88,7 +90,8 @@ public sealed class PgSqlGraphSchemaTest
         {
             await ExecuteAsync(LEGACY_UPDATE);
 
-            await PgSqlGraphSchema.ApplyAsync(ConnectionString);
+            await PgSqlGraphSchema.ApplyAsync(ConnectionString,
+                cancel: TestContext.Current.CancellationToken);
 
             HashSet<string> indexes = await GetIndexesAsync();
             Assert.Contains("node_label_trgm_idx", indexes);
@@ -106,7 +109,8 @@ public sealed class PgSqlGraphSchemaTest
             {
                 ConnectionString = ConnectionString
             });
-            await repository.UpdateNodeClassesAsync(default);
+            await repository.UpdateNodeClassesAsync(
+                TestContext.Current.CancellationToken);
         }
         finally
         {
@@ -127,7 +131,8 @@ public sealed class PgSqlGraphSchemaTest
                 """);
 
             // this must not fail
-            await PgSqlGraphSchema.ApplyAsync(ConnectionString);
+            await PgSqlGraphSchema.ApplyAsync(ConnectionString,
+                cancel: TestContext.Current.CancellationToken);
 
             HashSet<string> indexes = await GetIndexesAsync();
             Assert.DoesNotContain("uri_lookup_uri_lower_idx", indexes);
@@ -150,12 +155,12 @@ public sealed class PgSqlGraphSchemaTest
     }
 
     [Fact]
-    public void CreateStore_Existing_SchemaUpdated()
+    public async Task CreateStore_Existing_SchemaUpdated()
     {
         PgSqlDbManager manager = CreateDatabase(PgSqlGraphSchema.GetSql());
         try
         {
-            ExecuteAsync(LEGACY_UPDATE).GetAwaiter().GetResult();
+            await ExecuteAsync(LEGACY_UPDATE);
             EfPgSqlGraphRepository repository = new();
             repository.Configure(new EfGraphRepositoryOptions
             {
@@ -164,8 +169,7 @@ public sealed class PgSqlGraphSchemaTest
 
             Assert.False(repository.CreateStore());
 
-            Assert.Contains("node_label_trgm_idx",
-                GetIndexesAsync().GetAwaiter().GetResult());
+            Assert.Contains("node_label_trgm_idx", await GetIndexesAsync());
         }
         finally
         {

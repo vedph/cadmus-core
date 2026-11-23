@@ -2,7 +2,9 @@
 
 ## 18.1.0
 
-- 2026-11-23: edit history API, used by the frontend history view (`@myrmidon/cadmus-ui-history`). The API is backwards compatible: the new repository members have default implementations.
+- 2026-11-23:
+  - updated packages (breaking changes in `Fluid`).
+  - edit history API, used by the frontend history view (`@myrmidon/cadmus-ui-history`). The API is backwards compatible: the new repository members have default implementations.
   - new `HistoryController`, with read-only endpoints for the history of a single item or part. Each page is sorted by time (newest first) and can be filtered by time range (`minModified`, `maxModified`), user and status, so that clients can load it on demand:
     - `GET api/items/{id}/history`: a page of history items (`HistoryItemInfo`) for the item with the specified ID.
     - `GET api/history/items/{id}`: the history item with the specified (history) ID.

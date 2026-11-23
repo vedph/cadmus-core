@@ -278,7 +278,8 @@ public sealed class GraphFixesTest
         (IItem item, HistoricalEventsPart part) = GetItemAndPart();
         GraphUpdater updater = new(repository);
 
-        await updater.UpdateAsync(item, part);
+        await updater.UpdateAsync(item, part,
+            cancel: TestContext.Current.CancellationToken);
 
         GraphSet set = Assert.Single(repository.UpdatedSets);
         Assert.Contains(part.Id, set.SourceIds);

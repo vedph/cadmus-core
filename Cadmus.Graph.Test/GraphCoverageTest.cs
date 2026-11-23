@@ -1,9 +1,7 @@
 using Cadmus.Core;
 using Cadmus.Export.Mapping;
-using Cadmus.General.Parts;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
@@ -24,11 +22,17 @@ public sealed class GraphCoverageTest
         IGraphRepository repository = mock;
         GraphSet set = new();
 
-        await repository.UpdateGraphAsync(set);
-        await repository.DeleteGraphSetAsync("x");
-        GraphSet got = await repository.GetGraphSetAsync("y");
+        await repository.UpdateGraphAsync(set,
+            cancel: TestContext.Current.CancellationToken);
+        await repository.DeleteGraphSetAsync("x",
+            cancel: TestContext.Current.CancellationToken);
+
+        GraphSet got = await repository.GetGraphSetAsync("y",
+            cancel: TestContext.Current.CancellationToken);
+
         IList<GraphNodeMapping> mappings = await repository.FindMappingsAsync(
-            new RunNodeMappingFilter { SourceType = Node.SOURCE_ITEM });
+            new RunNodeMappingFilter { SourceType = Node.SOURCE_ITEM },
+            cancel: TestContext.Current.CancellationToken);
 
         Assert.Same(set, Assert.Single(mock.UpdatedSets));
         Assert.Equal("x", Assert.Single(mock.DeletedSourceIds));
