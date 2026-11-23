@@ -31,33 +31,33 @@ public sealed class HistoricalDateFluidFilter : IFluidFilter
         Datation datation = new();
 
         FluidValue v = await value.GetValueAsync("value", context);
-        if (!v.IsNil()) datation.Value = (int)v.ToNumberValue();
+        if (!v.IsNil()) datation.Value = (int)v.ToNumberValue(context);
 
         FluidValue isCentury = await value.GetValueAsync("isCentury", context);
-        if (!isCentury.IsNil()) datation.IsCentury = isCentury.ToBooleanValue();
+        if (!isCentury.IsNil()) datation.IsCentury = isCentury.ToBooleanValue(context);
 
         FluidValue isSpan = await value.GetValueAsync("isSpan", context);
-        if (!isSpan.IsNil()) datation.IsSpan = isSpan.ToBooleanValue();
+        if (!isSpan.IsNil()) datation.IsSpan = isSpan.ToBooleanValue(context);
 
         FluidValue isApproximate = await value.GetValueAsync(
             "isApproximate", context);
         if (!isApproximate.IsNil())
-            datation.IsApproximate = isApproximate.ToBooleanValue();
+            datation.IsApproximate = isApproximate.ToBooleanValue(context);
 
         FluidValue isDubious = await value.GetValueAsync("isDubious", context);
-        if (!isDubious.IsNil()) datation.IsDubious = isDubious.ToBooleanValue();
+        if (!isDubious.IsNil()) datation.IsDubious = isDubious.ToBooleanValue(context);
 
         FluidValue day = await value.GetValueAsync("day", context);
-        if (!day.IsNil()) datation.Day = (short)day.ToNumberValue();
+        if (!day.IsNil()) datation.Day = (short)day.ToNumberValue(context);
 
         FluidValue month = await value.GetValueAsync("month", context);
-        if (!month.IsNil()) datation.Month = (short)month.ToNumberValue();
+        if (!month.IsNil()) datation.Month = (short)month.ToNumberValue(context);
 
         FluidValue hint = await value.GetValueAsync("hint", context);
-        if (!hint.IsNil()) datation.Hint = hint.ToStringValue();
+        if (!hint.IsNil()) datation.Hint = hint.ToStringValue(context);
 
         FluidValue slide = await value.GetValueAsync("slide", context);
-        if (!slide.IsNil()) datation.Slide = (int)slide.ToNumberValue();
+        if (!slide.IsNil()) datation.Slide = (int)slide.ToNumberValue(context);
 
         return datation;
     }
@@ -78,7 +78,7 @@ public sealed class HistoricalDateFluidFilter : IFluidFilter
         FluidValue value, TemplateContext context)
     {
         if (value is StringValue str)
-            return HistoricalDate.Parse(str.ToStringValue());
+            return HistoricalDate.Parse(str.ToStringValue(context));
 
         if (value is null || value.IsNil()) return null;
 
@@ -109,14 +109,14 @@ public sealed class HistoricalDateFluidFilter : IFluidFilter
     {
         // argument 0 is "text" for text, else it means "value"
         bool text = arguments.Count > 0 &&
-            arguments.At(0).ToStringValue() == "text";
+            arguments.At(0).ToStringValue(context) == "text";
 
         // parse HistoricalDate
         HistoricalDate? date = await ParseDateAsync(input, context);
         if (date is null) return NilValue.Instance;
 
         // return text or value
-        if (text) return new StringValue(date.ToString() ?? "");
+        if (text) return StringValue.Create(date.ToString() ?? "");
 
         return NumberValue.Create((decimal)date.GetSortValue());
     }

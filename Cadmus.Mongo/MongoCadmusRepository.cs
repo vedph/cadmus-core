@@ -2372,6 +2372,43 @@ public sealed class MongoCadmusRepository : MongoConsumerBase,
     }
 
     /// <summary>
+    /// Gets the specified history part with its raw content, i.e. the JSON
+    /// code representing the part as it was saved.
+    /// </summary>
+    /// <param name="id">The history part's identifier.</param>
+    /// <returns>The history part with its content, or null if not found.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">null ID</exception>
+    public HistoryPartContent? GetHistoryPartContent(string id) =>
+        Wait(GetHistoryPartContentAsync(id));
+
+    /// <summary>
+    /// Gets the specified history part with its raw content, i.e. the JSON
+    /// code representing the part as it was saved. Like
+    /// <see cref="GetPartContentAsync"/>, the content is returned as stored,
+    /// without instantiating the part.
+    /// </summary>
+    /// <param name="id">The history part's identifier.</param>
+    /// <param name="cancel">The cancellation token.</param>
+    /// <returns>The history part with its content, or null if not found.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">null ID</exception>
+    public async Task<HistoryPartContent?> GetHistoryPartContentAsync(
+        string id, CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+
+        MongoHistoryPart? part = await GetCollection<MongoHistoryPart>(
+            MongoHistoryPart.COLLECTION)
+            .Find(p => p.Id == id)
+            .FirstOrDefaultAsync(cancel).ConfigureAwait(false);
+        if (part?.Content == null) return null;
+
+        return new HistoryPartContent(part.ToHistoryPartInfo(),
+            part.Content.ToJson(_jsonSettings));
+    }
+
+    /// <summary>
     /// Gets the ID of the creator of the part with the specified ID.
     /// </summary>
     /// <param name="id">The part ID.</param>

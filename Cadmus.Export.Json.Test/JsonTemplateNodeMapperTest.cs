@@ -1,3 +1,4 @@
+using Fluid;
 using Fluid.Values;
 using System;
 using System.IO;
@@ -162,9 +163,9 @@ public sealed class JsonTemplateNodeMapperTest
     public void Filters_CustomFilter_IsUsableInTemplate()
     {
         JsonTemplateNodeMapper mapper = new();
-        mapper.Filters.AddFilter("shout", (input, _, _) =>
-            new ValueTask<FluidValue>(
-                new StringValue(input.ToStringValue().ToUpperInvariant())));
+        mapper.Filters.AddFilter("shout", (input, _, context) =>
+            new ValueTask<FluidValue>(StringValue.Create(
+                input.ToStringValue(context).ToUpperInvariant())));
 
         JsonNodeMapping mapping = new()
         {

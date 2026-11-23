@@ -143,7 +143,7 @@ public sealed class MongoThesaurusFluidFilter : MongoConsumerBase, IFluidFilter,
         // if input isn't a string, just return it unchanged
         if (input is not StringValue s) return input;
 
-        string text = s.ToStringValue();
+        string text = s.ToStringValue(context);
 
         // find all the thesaurus references in the input; if none, there is
         // nothing to do and thus no need to hit the database at all
@@ -188,7 +188,7 @@ public sealed class MongoThesaurusFluidFilter : MongoConsumerBase, IFluidFilter,
         }
         sb.Append(text, lastIndex, text.Length - lastIndex);
 
-        return new StringValue(sb.ToString());
+        return StringValue.Create(sb.ToString());
     }
 }
 

@@ -142,6 +142,45 @@ public sealed class MongoRepositoryHistoryTest
     }
 
     [Fact]
+    public async Task GetHistoryItems_ByReferenceAndTimeRange_Ok()
+    {
+        // this is the query used to load an item's history on demand
+        MongoCadmusRepository repository = await SeedHistoryItemsAsync();
+        DataPage<HistoryItemInfo> all = repository.GetHistoryItems(
+            new HistoryItemFilter { ReferenceId = "a" });
+        // newest first: updated, created
+        DateTime updated = all.Items[0].TimeModified;
+        DateTime created = all.Items[1].TimeModified;
+
+        // range including both
+        Assert.Equal(2, repository.GetHistoryItems(new HistoryItemFilter
+        {
+            ReferenceId = "a",
+            MinModified = created,
+            MaxModified = updated
+        }).Total);
+
+        // range including only the update
+        DataPage<HistoryItemInfo> page = repository.GetHistoryItems(
+            new HistoryItemFilter
+            {
+                ReferenceId = "a",
+                MinModified = created.AddMilliseconds(1),
+                MaxModified = updated
+            });
+        HistoryItemInfo info = Assert.Single(page.Items);
+        Assert.Equal(EditStatus.Updated, info.Status);
+        Assert.Equal("Alpha Item Updated", info.Title);
+
+        // range before any version
+        Assert.Equal(0, repository.GetHistoryItems(new HistoryItemFilter
+        {
+            ReferenceId = "a",
+            MaxModified = created.AddMilliseconds(-1)
+        }).Total);
+    }
+
+    [Fact]
     public async Task GetHistoryItems_ByGroupAndUser_Ok()
     {
         MongoCadmusRepository repository = await SeedHistoryItemsAsync();
@@ -424,7 +463,7 @@ public sealed class MongoRepositoryHistoryTest
             Status = EditStatus.Updated
         }).Items[0];
 
-        HistoryPart<IPart>? part = repository.GetHistoryPart<IPart>(info.Id);
+        HistoryPart<IPart>? part = repository.GetHistoryPart<IPart>(info.Id!);
 
         Assert.NotNull(part);
         Assert.Equal(info.Id, part.Id);
@@ -448,7 +487,7 @@ public sealed class MongoRepositoryHistoryTest
         }).Items[0];
 
         HistoryPart<NotePart>? part = repository.GetHistoryPart<NotePart>(
-            info.Id);
+            info.Id!);
 
         Assert.NotNull(part);
         Assert.Equal("First", part.Part.Text);
@@ -465,7 +504,7 @@ public sealed class MongoRepositoryHistoryTest
         }).Items[0];
 
         Assert.Throws<InvalidCastException>(
-            () => repository.GetHistoryPart<CategoriesPart>(info.Id));
+            () => repository.GetHistoryPart<CategoriesPart>(info.Id!));
     }
 
     [Fact]
@@ -478,13 +517,107 @@ public sealed class MongoRepositoryHistoryTest
     }
 
     [Fact]
+    public void GetHistoryPartContent_NotExisting_Null()
+    {
+        TestDb.Prepare();
+        MongoCadmusRepository repository = TestDb.CreateRepository();
+
+        Assert.Null(repository.GetHistoryPartContent("not-existing"));
+    }
+
+    [Fact]
+    public async Task GetHistoryPartContent_Existing_Ok()
+    {
+        MongoCadmusRepository repository = await SeedHistoryPartsAsync();
+        HistoryPartInfo info = repository.GetHistoryParts(new HistoryPartFilter
+        {
+            ReferenceId = "note",
+            Status = EditStatus.Updated
+        }).Items[0];
+
+        HistoryPartContent? content = repository.GetHistoryPartContent(
+            info.Id!);
+
+        Assert.NotNull(content);
+        Assert.Equal(info.Id, content.Info.Id);
+        Assert.Equal("note", content.Info.ReferenceId);
+        Assert.Equal("item-001", content.Info.ItemId);
+        Assert.Equal("it.vedph.note", content.Info.TypeId);
+        Assert.Equal("comment", content.Info.RoleId);
+        Assert.Equal("zeus", content.Info.CreatorId);
+        Assert.Equal("hera", content.Info.UserId);
+        Assert.Equal(info.TimeModified, content.Info.TimeModified);
+        Assert.Equal(EditStatus.Updated, content.Info.Status);
+        // the content is the part as it was saved, not as it is now
+        Assert.Contains("Second", content.Content);
+        Assert.DoesNotContain("First", content.Content);
+    }
+
+    [Fact]
+    public async Task GetHistoryPartContentAsync_Existing_SameAsSync()
+    {
+        MongoCadmusRepository repository = await SeedHistoryPartsAsync();
+        string id = repository.GetHistoryParts(new HistoryPartFilter
+        {
+            ReferenceId = "note",
+            Status = EditStatus.Created
+        }).Items[0].Id!;
+
+        HistoryPartContent? content =
+            await repository.GetHistoryPartContentAsync(id,
+                cancel: TestContext.Current.CancellationToken);
+
+        Assert.NotNull(content);
+        Assert.Equal(EditStatus.Created, content.Info.Status);
+        Assert.Contains("First", content.Content);
+        Assert.Equal(repository.GetHistoryPartContent(id)!.Content,
+            content.Content);
+    }
+
+    [Fact]
+    public async Task GetHistoryParts_ByReferenceAndTimeRange_Ok()
+    {
+        // this is the query used to load a part's history on demand
+        MongoCadmusRepository repository = await SeedHistoryPartsAsync();
+        DataPage<HistoryPartInfo> all = repository.GetHistoryParts(
+            new HistoryPartFilter { ReferenceId = "note" });
+        // newest first: deleted, updated, created
+        DateTime updated = all.Items[1].TimeModified;
+        DateTime created = all.Items[2].TimeModified;
+
+        DataPage<HistoryPartInfo> page = repository.GetHistoryParts(
+            new HistoryPartFilter
+            {
+                ReferenceId = "note",
+                MinModified = created,
+                MaxModified = updated
+            });
+
+        Assert.Equal(2, page.Total);
+        Assert.Equal([EditStatus.Updated, EditStatus.Created],
+            page.Items.Select(p => p.Status));
+
+        // paging inside the range
+        page = repository.GetHistoryParts(new HistoryPartFilter
+        {
+            ReferenceId = "note",
+            MinModified = created,
+            MaxModified = updated,
+            PageNumber = 2,
+            PageSize = 1
+        });
+        Assert.Equal(2, page.Total);
+        Assert.Equal(EditStatus.Created, Assert.Single(page.Items).Status);
+    }
+
+    [Fact]
     public async Task DeleteHistoryPart_Existing_Deleted()
     {
         MongoCadmusRepository repository = await SeedHistoryPartsAsync();
         string id = repository.GetHistoryParts(new HistoryPartFilter
         {
             ReferenceId = "categories"
-        }).Items[0].Id;
+        }).Items[0].Id!;
 
         repository.DeleteHistoryPart(id);
 
@@ -514,7 +647,7 @@ public sealed class MongoRepositoryHistoryTest
             page.Items.Select(p => p.ReferenceId).Order());
         // the deleted contents are kept
         HistoryPart<IPart>? part = repository.GetHistoryPart<IPart>(
-            page.Items.First(p => p.ReferenceId == "part-002").Id);
+            page.Items.First(p => p.ReferenceId == "part-002").Id!);
         Assert.Equal("Some notes.",
             Assert.IsType<NotePart>(part!.Part).Text);
 

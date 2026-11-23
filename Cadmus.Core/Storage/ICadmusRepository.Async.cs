@@ -531,6 +531,21 @@ public partial interface ICadmusRepository
     }
 
     /// <summary>
+    /// Gets the specified history part with its raw content, i.e. the JSON
+    /// code representing the part as it was saved.
+    /// </summary>
+    /// <param name="id">The history part's identifier.</param>
+    /// <param name="cancel">The cancellation token.</param>
+    /// <returns>The history part with its content, or null if not found.
+    /// </returns>
+    Task<HistoryPartContent?> GetHistoryPartContentAsync(string id,
+        CancellationToken cancel = default)
+    {
+        cancel.ThrowIfCancellationRequested();
+        return Task.FromResult(GetHistoryPartContent(id));
+    }
+
+    /// <summary>
     /// Deletes the specified history part.
     /// </summary>
     /// <param name="id">The history part's identifier.</param>

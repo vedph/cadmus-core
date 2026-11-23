@@ -37,7 +37,11 @@ namespace Cadmus.Export.Json;
 public sealed class JsonTemplateNodeMapper : JsonNodeMapper<JsonObject>
 {
     private readonly FluidParser _parser;
-    private readonly TemplateOptions _options;
+    // Fluid 3 options are immutable: they are built from this builder,
+    // whose filters collection is the one exposed by Filters
+    private readonly TemplateOptionsBuilder _optionsBuilder;
+    private readonly FilterCollection _filters;
+    private TemplateOptions? _options;
     private readonly Dictionary<string, IFluidTemplate> _templates;
 
     /// <summary>
@@ -49,7 +53,16 @@ public sealed class JsonTemplateNodeMapper : JsonNodeMapper<JsonObject>
     /// encode its output for JSON by default. Add more filters here as
     /// required by your templates.
     /// </summary>
-    public FilterCollection Filters => _options.Filters;
+    public FilterCollection Filters
+    {
+        get
+        {
+            // the caller may change the filters: rebuild the options
+            // (which are an immutable snapshot of them) when next used
+            _options = null;
+            return _filters;
+        }
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="JsonTemplateNodeMapper"/>
@@ -58,7 +71,10 @@ public sealed class JsonTemplateNodeMapper : JsonNodeMapper<JsonObject>
     public JsonTemplateNodeMapper()
     {
         _parser = new FluidParser();
-        _options = new TemplateOptions();
+        _optionsBuilder = new TemplateOptionsBuilder();
+        FilterCollection? filters = null;
+        _optionsBuilder.ConfigureFilters(f => filters = f);
+        _filters = filters!;
         _templates = [];
     }
 
@@ -170,6 +186,7 @@ public sealed class JsonTemplateNodeMapper : JsonNodeMapper<JsonObject>
             _templates[mapping.Output!] = template;
         }
 
+        _options ??= _optionsBuilder.Build();
         TemplateContext context = new(_options);
         context.SetValue("value", GetCurrentValue()!);
         context.SetValue("metadata", Data);

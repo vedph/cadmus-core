@@ -1,5 +1,18 @@
 # History
 
+## 18.1.0
+
+- 2026-11-23: edit history API, used by the frontend history view (`@myrmidon/cadmus-ui-history`). The API is backwards compatible: the new repository members have default implementations.
+  - new `HistoryController`, with read-only endpoints for the history of a single item or part. Each page is sorted by time (newest first) and can be filtered by time range (`minModified`, `maxModified`), user and status, so that clients can load it on demand:
+    - `GET api/items/{id}/history`: a page of history items (`HistoryItemInfo`) for the item with the specified ID.
+    - `GET api/history/items/{id}`: the history item with the specified (history) ID.
+    - `GET api/parts/{id}/history`: a page of history parts (`HistoryPartInfo`) for the part with the specified ID.
+    - `GET api/history/parts/{id}`: the history part with the specified (history) ID, with the part as it was saved in its `part` property (`HistoryPartModel`).
+    - there is no restore endpoint: to restore a version, clients just save it again with `POST api/items` or `POST api/parts`, so that it gets indexed and historized like any other edit.
+  - `ICadmusRepository`: added `GetHistoryPartContent` and `GetHistoryPartContentAsync`, returning a history part with its raw JSON content (`HistoryPartContent`) without instantiating the part, like `GetPartContent` does for parts. `MongoCadmusRepository` returns the stored content as it is; the default implementation serializes the part got from `GetHistoryPart<IPart>`.
+  - database (`MongoDatabaseManager`): new index for the history items by reference ID and time (newest first), like the one already present for parts. `EnsureIndexes` adds it to existing databases.
+  - remember that history stores the *saved* state of an item or part at each save (so the newest history entry is the current state), while some operations do not affect history: setting the flags or group ID of items in batch, setting the thesaurus scope of parts, and any save with `history=false` (e.g. imports).
+
 ## 18.0.0
 
 - 2026-11-14:

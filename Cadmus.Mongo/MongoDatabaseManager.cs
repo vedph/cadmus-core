@@ -77,6 +77,9 @@ public sealed class MongoDatabaseManager : MongoConsumerBase, IDatabaseManager
                 Index(historyItemKeys.Ascending(i => i.UserId)),
                 Index(historyItemKeys.Ascending(i => i.ReferenceId)),
                 Index(historyItemKeys.Ascending(i => i.Status)),
+                // versions of an item from the newest (history view)
+                Index(historyItemKeys.Ascending(i => i.ReferenceId)
+                    .Descending(i => i.TimeModified)),
             ]);
 
         // history-parts

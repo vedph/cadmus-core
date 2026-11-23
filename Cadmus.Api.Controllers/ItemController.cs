@@ -173,7 +173,7 @@ public sealed class ItemController : ControllerBase
             }, filter);
     }
 
-    private static string AdjustPartJson(string json)
+    internal static string AdjustPartJson(string json)
     {
         // remove ISODate(...) function (this seems to be a Mongo artifact)
         json = Regex.Replace(json, @"ISODate\(([^)]+)\)", "$1");

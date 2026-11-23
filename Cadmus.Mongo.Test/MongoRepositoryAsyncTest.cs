@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Cadmus.Core;
 using Cadmus.Core.Config;
-using Cadmus.Core.Layers;
 using Cadmus.Core.Storage;
 using Cadmus.General.Parts;
 using Cadmus.TestBase;
@@ -25,7 +24,7 @@ namespace Cadmus.Mongo.Test;
 [Collection(nameof(NonParallelResourceCollection))]
 public sealed class MongoRepositoryAsyncTest
 {
-    private static ICadmusRepository Prepare()
+    private static MongoCadmusRepository Prepare()
     {
         TestDb.Prepare();
         return TestDb.CreateRepository();
@@ -49,36 +48,48 @@ public sealed class MongoRepositoryAsyncTest
     [Fact]
     public async Task Flags_Ok()
     {
-        ICadmusRepository repository = Prepare();
+        MongoCadmusRepository repository = Prepare();
 
-        Assert.Equal(2, (await repository.GetFlagDefinitionsAsync()).Count);
+        Assert.Equal(2, (await repository.GetFlagDefinitionsAsync(
+            TestContext.Current.CancellationToken)).Count);
         await repository.AddFlagDefinitionAsync(new FlagDefinition
         {
             Id = 4,
             Label = "Gamma"
-        });
+        }, TestContext.Current.CancellationToken);
         Assert.Equal("Gamma",
-            (await repository.GetFlagDefinitionAsync(4))?.Label);
-        await repository.DeleteFlagDefinitionAsync(4);
-        Assert.Null(await repository.GetFlagDefinitionAsync(4));
+            (await repository.GetFlagDefinitionAsync(
+                4, TestContext.Current.CancellationToken))?.Label);
+
+        await repository.DeleteFlagDefinitionAsync(
+            4, TestContext.Current.CancellationToken);
+
+        Assert.Null(await repository.GetFlagDefinitionAsync(
+            4, TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task Facets_Ok()
     {
-        ICadmusRepository repository = Prepare();
+        MongoCadmusRepository repository = Prepare();
 
         Assert.Equal(["Alpha", "Beta"],
-            (await repository.GetFacetDefinitionsAsync()).Select(f => f.Label));
+            (await repository.GetFacetDefinitionsAsync(
+                TestContext.Current.CancellationToken)).Select(f => f.Label));
         await repository.AddFacetDefinitionAsync(new FacetDefinition
         {
             Id = "gamma",
             Label = "Gamma"
-        });
+        }, TestContext.Current.CancellationToken);
         Assert.Equal("Gamma",
-            (await repository.GetFacetDefinitionAsync("gamma"))?.Label);
-        await repository.DeleteFacetDefinitionAsync("gamma");
-        Assert.Null(await repository.GetFacetDefinitionAsync("gamma"));
+            (await repository.GetFacetDefinitionAsync(
+                "gamma", TestContext.Current.CancellationToken))?.Label);
+
+        await repository.DeleteFacetDefinitionAsync(
+            "gamma", TestContext.Current.CancellationToken);
+
+        Assert.Null(await repository.GetFacetDefinitionAsync(
+            "gamma", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -87,22 +98,32 @@ public sealed class MongoRepositoryAsyncTest
         ICadmusRepository repository = Prepare();
         Thesaurus colors = new("colors@en");
         colors.AddEntry(new ThesaurusEntry("r", "red"));
-        await repository.AddThesaurusAsync(colors);
+        await repository.AddThesaurusAsync(colors,
+            TestContext.Current.CancellationToken);
         await repository.AddThesaurusAsync(
-            new Thesaurus("tints@en") { TargetId = "colors@en" });
+            new Thesaurus("tints@en") { TargetId = "colors@en" },
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(["colors@en", "tints@en"],
-            await repository.GetThesaurusIdsAsync());
+            await repository.GetThesaurusIdsAsync(
+                cancel: TestContext.Current.CancellationToken));
+
         DataPage<Thesaurus> page = await repository.GetThesauriAsync(
-            new ThesaurusFilter { IsAlias = true });
+            new ThesaurusFilter { IsAlias = true },
+                TestContext.Current.CancellationToken);
+
         Assert.Equal("tints@en", Assert.Single(page.Items).Id);
         Assert.Equal(["tints@en"],
-            await repository.GetThesaurusAliasesAsync("colors@en"));
+            await repository.GetThesaurusAliasesAsync("colors@en",
+            TestContext.Current.CancellationToken));
         Assert.Equal("red",
-            (await repository.GetThesaurusAsync("tints@it"))?.Entries[0].Value);
+            (await repository.GetThesaurusAsync("tints@it",
+            TestContext.Current.CancellationToken))?.Entries[0].Value);
 
-        await repository.DeleteThesaurusAsync("tints@en");
-        Assert.Empty(await repository.GetThesaurusAliasesAsync("colors@en"));
+        await repository.DeleteThesaurusAsync("tints@en",
+            TestContext.Current.CancellationToken);
+        Assert.Empty(await repository.GetThesaurusAliasesAsync("colors@en",
+            TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -111,51 +132,67 @@ public sealed class MongoRepositoryAsyncTest
         ICadmusRepository repository = Prepare();
 
         DataPage<ItemInfo> page = await repository.GetItemsAsync(
-            new ItemFilter { FacetId = "alpha", PageSize = 3 });
+            new ItemFilter { FacetId = "alpha", PageSize = 3 },
+            TestContext.Current.CancellationToken);
         Assert.Equal(10, page.Total);
         Assert.Equal(["item-001", "item-003", "item-005"],
             page.Items.Select(i => i.Id));
 
-        IItem? item = await repository.GetItemAsync("item-001");
+        IItem? item = await repository.GetItemAsync("item-001",
+            cancel: TestContext.Current.CancellationToken);
         Assert.NotNull(item);
         Assert.Equal(3, item.Parts.Count);
-        Assert.Empty((await repository.GetItemAsync("item-001", false))!.Parts);
+        Assert.Empty((await repository.GetItemAsync("item-001", false,
+            cancel: TestContext.Current.CancellationToken))!.Parts);
 
         item.Title = "Changed";
-        await repository.AddItemAsync(item);
+        await repository.AddItemAsync(item, cancel: TestContext.Current.CancellationToken);
         Assert.Equal("Changed",
-            (await repository.GetItemAsync("item-001", false))!.Title);
+            (await repository.GetItemAsync("item-001", false,
+            cancel: TestContext.Current.CancellationToken))!.Title);
 
-        await repository.SetItemFlagsAsync(["item-001", "item-002"], 64);
-        await repository.SetItemGroupIdAsync(["item-001", "item-002"], "new");
+        await repository.SetItemFlagsAsync(["item-001", "item-002"], 64,
+            cancel: TestContext.Current.CancellationToken);
+        await repository.SetItemGroupIdAsync(["item-001", "item-002"], "new",
+            cancel: TestContext.Current.CancellationToken);
         page = await repository.GetItemsAsync(new ItemFilter
         {
             Flags = 64,
             GroupId = "new"
-        });
+        }, TestContext.Current.CancellationToken);
         Assert.Equal(2, page.Total);
 
-        await repository.DeleteItemAsync("item-001", "zeus");
-        Assert.Null(await repository.GetItemAsync("item-001"));
-        Assert.Empty(await repository.GetItemPartsAsync(["item-001"]));
+        await repository.DeleteItemAsync("item-001", "zeus",
+            cancel: TestContext.Current.CancellationToken);
+        Assert.Null(await repository.GetItemAsync("item-001",
+            cancel: TestContext.Current.CancellationToken));
+        Assert.Empty(await repository.GetItemPartsAsync(["item-001"],
+            cancel: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task HistoryItems_Ok()
     {
         ICadmusRepository repository = Prepare();
-        IItem item = (await repository.GetItemAsync("item-002", false))!;
-        await repository.AddItemAsync(item);
+        IItem item = (await repository.GetItemAsync("item-002", false,
+            cancel: TestContext.Current.CancellationToken))!;
+        await repository.AddItemAsync(item, cancel: TestContext.Current.CancellationToken);
 
         DataPage<HistoryItemInfo> page = await repository.GetHistoryItemsAsync(
-            new HistoryItemFilter { ReferenceId = "item-002" });
+            new HistoryItemFilter { ReferenceId = "item-002" },
+            TestContext.Current.CancellationToken);
+
         HistoryItemInfo info = Assert.Single(page.Items);
         Assert.Equal(EditStatus.Updated, info.Status);
         Assert.Equal("item-002",
-            (await repository.GetHistoryItemAsync(info.Id))?.ReferenceId);
+            (await repository.GetHistoryItemAsync(info.Id,
+            cancel: TestContext.Current.CancellationToken))?.ReferenceId);
 
-        await repository.DeleteHistoryItemAsync(info.Id);
-        Assert.Null(await repository.GetHistoryItemAsync(info.Id));
+        await repository.DeleteHistoryItemAsync(info.Id,
+            cancel: TestContext.Current.CancellationToken);
+
+        Assert.Null(await repository.GetHistoryItemAsync(info.Id,
+            cancel: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -164,23 +201,29 @@ public sealed class MongoRepositoryAsyncTest
         ICadmusRepository repository = Prepare();
         StringWriter writer = new();
 
-        Assert.False(await repository.ExportItemAsync("not-existing", writer));
-        Assert.True(await repository.ExportItemAsync("item-001", writer));
+        Assert.False(await repository.ExportItemAsync("not-existing", writer,
+            cancel: TestContext.Current.CancellationToken));
+        Assert.True(await repository.ExportItemAsync("item-001", writer,
+            cancel: TestContext.Current.CancellationToken));
 
         // importing an existing item is not allowed
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            repository.ImportItemAsync(new StringReader(writer.ToString())));
+            repository.ImportItemAsync(new StringReader(writer.ToString()),
+            cancel: TestContext.Current.CancellationToken));
 
         // once deleted, it is imported with new IDs
-        await repository.DeleteItemAsync("item-001", "zeus");
+        await repository.DeleteItemAsync("item-001", "zeus",
+            cancel: TestContext.Current.CancellationToken);
         IItem imported = await repository.ImportItemAsync(
-            new StringReader(writer.ToString()), "hera");
+            new StringReader(writer.ToString()), "hera",
+            cancel: TestContext.Current.CancellationToken);
 
         Assert.NotEqual("item-001", imported.Id);
         Assert.Equal(3, imported.Parts.Count);
         Assert.DoesNotContain(imported.Parts,
             p => p.Id is "part-001" or "part-002" or "part-003");
-        IItem? saved = await repository.GetItemAsync(imported.Id);
+        IItem? saved = await repository.GetItemAsync(imported.Id,
+            cancel: TestContext.Current.CancellationToken);
         Assert.NotNull(saved);
         Assert.Equal("hera", saved.CreatorId);
         Assert.Equal(3, saved.Parts.Count);
@@ -206,60 +249,79 @@ public sealed class MongoRepositoryAsyncTest
         ICadmusRepository repository = Prepare();
 
         DataPage<PartInfo> page = await repository.GetPartsAsync(
-            new PartFilter { ItemIds = ["item-001"] });
+            new PartFilter { ItemIds = ["item-001"] },
+            TestContext.Current.CancellationToken);
         Assert.Equal(3, page.Total);
 
         IList<IPart> parts = await repository.GetItemPartsAsync(["item-001"],
-            "it.vedph.note");
+            "it.vedph.note", cancel: TestContext.Current.CancellationToken);
         Assert.IsType<NotePart>(Assert.Single(parts));
 
         IList<LayerPartInfo> layers = await repository.GetItemLayerInfoAsync(
-            "item-001", false);
+            "item-001", false, cancel: TestContext.Current.CancellationToken);
         Assert.Equal(2, Assert.Single(layers).FragmentCount);
 
-        NotePart? note = await repository.GetPartAsync<NotePart>("part-002");
+        NotePart? note = await repository.GetPartAsync<NotePart>("part-002",
+            TestContext.Current.CancellationToken);
         Assert.NotNull(note);
-        Assert.Equal("item-001", await repository.GetPartItemIdAsync("part-002"));
-        Assert.Equal("Odd", await repository.GetPartCreatorIdAsync("part-002"));
-        Assert.Null(await repository.GetPartCreatorIdAsync("not-existing"));
+        Assert.Equal("item-001", await repository.GetPartItemIdAsync("part-002",
+            TestContext.Current.CancellationToken));
+        Assert.Equal("Odd", await repository.GetPartCreatorIdAsync("part-002",
+            TestContext.Current.CancellationToken));
+        Assert.Null(await repository.GetPartCreatorIdAsync("not-existing",
+            TestContext.Current.CancellationToken));
         Assert.Contains("Some notes.",
-            await repository.GetPartContentAsync("part-002"));
+            await repository.GetPartContentAsync("part-002",
+                TestContext.Current.CancellationToken));
 
         note.Text = "Changed.";
-        await repository.AddPartAsync(note);
+        await repository.AddPartAsync(note,
+            cancel: TestContext.Current.CancellationToken);
         Assert.Equal("Changed.",
-            (await repository.GetPartAsync<NotePart>("part-002"))!.Text);
+            (await repository.GetPartAsync<NotePart>("part-002",
+                TestContext.Current.CancellationToken))!.Text);
 
         note.Text = "From content.";
-        await repository.AddPartFromContentAsync(TestHelper.SerializePart(note));
+        await repository.AddPartFromContentAsync(TestHelper.SerializePart(note),
+            cancel: TestContext.Current.CancellationToken);
         Assert.Equal("From content.",
-            (await repository.GetPartAsync<NotePart>("part-002"))!.Text);
+            (await repository.GetPartAsync<NotePart>("part-002",
+                TestContext.Current.CancellationToken))!.Text);
 
-        await repository.SetPartThesaurusScopeAsync(["part-002"], "scope");
+        await repository.SetPartThesaurusScopeAsync(["part-002"], "scope",
+            cancel: TestContext.Current.CancellationToken);
         Assert.Equal("scope",
-            (await repository.GetPartAsync<IPart>("part-002"))!.ThesaurusScope);
+            (await repository.GetPartAsync<IPart>("part-002",
+            TestContext.Current.CancellationToken))!.ThesaurusScope);
 
-        await repository.DeletePartAsync("part-002", "zeus");
-        Assert.Null(await repository.GetPartAsync<IPart>("part-002"));
+        await repository.DeletePartAsync("part-002", "zeus",
+            cancel: TestContext.Current.CancellationToken);
+        Assert.Null(await repository.GetPartAsync<IPart>("part-002",
+            TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task HistoryParts_Ok()
     {
         ICadmusRepository repository = Prepare();
-        await repository.DeletePartAsync("part-002", "zeus");
+        await repository.DeletePartAsync("part-002", "zeus",
+            cancel:TestContext.Current.CancellationToken);
 
         DataPage<HistoryPartInfo> page = await repository.GetHistoryPartsAsync(
-            new HistoryPartFilter { ReferenceId = "part-002" });
+            new HistoryPartFilter { ReferenceId = "part-002" },
+            cancel: TestContext.Current.CancellationToken);
         HistoryPartInfo info = Assert.Single(page.Items);
         Assert.Equal(EditStatus.Deleted, info.Status);
 
         HistoryPart<IPart>? part =
-            await repository.GetHistoryPartAsync<IPart>(info.Id);
+            await repository.GetHistoryPartAsync<IPart>(info.Id!,
+            cancel: TestContext.Current.CancellationToken);
         Assert.IsType<NotePart>(part?.Part);
 
-        await repository.DeleteHistoryPartAsync(info.Id);
-        Assert.Null(await repository.GetHistoryPartAsync<IPart>(info.Id));
+        await repository.DeleteHistoryPartAsync(info.Id!,
+            cancel: TestContext.Current.CancellationToken);
+        Assert.Null(await repository.GetHistoryPartAsync<IPart>(info.Id!,
+            cancel: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -269,16 +331,20 @@ public sealed class MongoRepositoryAsyncTest
 
         // part-003 is a layer in an item without base text
         Assert.Equal(2,
-            await repository.GetLayerPartBreakChanceAsync("part-003", 0));
+            await repository.GetLayerPartBreakChanceAsync("part-003", 0,
+                cancel: TestContext.Current.CancellationToken));
         Assert.Equal(0,
-            await repository.GetLayerPartBreakChanceAsync("not-existing", 0));
-        Assert.Empty(await repository.GetLayerPartHintsAsync("part-003"));
+            await repository.GetLayerPartBreakChanceAsync("not-existing", 0,
+                cancel: TestContext.Current.CancellationToken));
+        Assert.Empty(await repository.GetLayerPartHintsAsync("part-003",
+            TestContext.Current.CancellationToken));
 
         string? json = await repository.ApplyLayerPartPatchesAsync("part-003",
-            "patcher", ["del 1.2"]);
+            "patcher", ["del 1.2"], cancel: TestContext.Current.CancellationToken);
         Assert.NotNull(json);
         var layer = await repository.GetPartAsync<
-            TokenTextLayerPart<CommentLayerFragment>>("part-003");
+            TokenTextLayerPart<CommentLayerFragment>>("part-003",
+            TestContext.Current.CancellationToken);
         Assert.Equal("1.3", Assert.Single(layer!.Fragments).Location);
         Assert.Equal("patcher", layer.UserId);
     }
@@ -288,10 +354,14 @@ public sealed class MongoRepositoryAsyncTest
     {
         ICadmusRepository repository = Prepare();
 
-        await repository.AddSettingAsync("s", "{\"a\":1}");
-        Assert.Equal("{ \"a\" : 1 }", await repository.GetSettingAsync("s"));
-        await repository.DeleteSettingAsync("s");
-        Assert.Null(await repository.GetSettingAsync("s"));
+        await repository.AddSettingAsync("s", "{\"a\":1}",
+            cancel: TestContext.Current.CancellationToken);
+        Assert.Equal("{ \"a\" : 1 }",
+            await repository.GetSettingAsync("s", TestContext.Current.CancellationToken));
+
+        await repository.DeleteSettingAsync("s", TestContext.Current.CancellationToken);
+        Assert.Null(
+            await repository.GetSettingAsync("s", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -315,7 +385,8 @@ public sealed class MongoRepositoryAsyncTest
                 true, cts.Token));
 
         // nothing was saved
-        Assert.Equal(3, (await repository.GetPartsAsync(new PartFilter()))
+        Assert.Equal(3, (await repository.GetPartsAsync(new PartFilter(),
+            TestContext.Current.CancellationToken))
             .Total);
     }
 
@@ -325,12 +396,16 @@ public sealed class MongoRepositoryAsyncTest
         ICadmusRepository repository = Prepare();
 
         await Assert.ThrowsAsync<ArgumentNullException>(
-            () => repository.GetItemAsync(null!));
+            () => repository.GetItemAsync(null!, 
+            cancel: TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<ArgumentNullException>(
-            () => repository.AddPartAsync(null!));
+            () => repository.AddPartAsync(null!, 
+            cancel: TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => repository.GetItemPartsAsync([]));
+            () => repository.GetItemPartsAsync([], 
+            cancel: TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<ArgumentNullException>(
-            () => repository.DeleteItemAsync("item-001", null!));
+            () => repository.DeleteItemAsync("item-001", null!, 
+            cancel: TestContext.Current.CancellationToken));
     }
 }

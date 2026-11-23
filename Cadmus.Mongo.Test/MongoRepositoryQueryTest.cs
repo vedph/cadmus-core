@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Cadmus.Core;
 using Cadmus.Core.Config;
 using Cadmus.Core.Layers;
@@ -304,7 +305,8 @@ public sealed class MongoRepositoryQueryTest
                 ItemId = "item-002",
                 TypeId = "it.vedph.unknown",
                 Content = new BsonDocument("id", "unknown")
-            });
+            },
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Throws<InvalidOperationException>(
             () => repository.GetItem("item-002"));
@@ -349,12 +351,12 @@ public sealed class MongoRepositoryQueryTest
     }
 
     [Fact]
-    public void GetDistinctGroupIds_PageSize0_All()
+    public async Task GetDistinctGroupIds_PageSize0_All()
     {
         MongoCadmusRepository repository = Prepare();
 
-        DataPage<string> page = repository.GetDistinctGroupIdsAsync(
-            new PagingOptions { PageSize = 0 }).GetAwaiter().GetResult();
+        DataPage<string> page = await repository.GetDistinctGroupIdsAsync(
+            new PagingOptions { PageSize = 0 });
 
         Assert.Equal(11, page.Total);
         Assert.Equal(Enumerable.Range(0, 11).Select(i => $"g{i:00}"),
@@ -362,29 +364,27 @@ public sealed class MongoRepositoryQueryTest
     }
 
     [Fact]
-    public void GetDistinctGroupIds_FilterWithRegexChars_Literal()
+    public async Task GetDistinctGroupIds_FilterWithRegexChars_Literal()
     {
         MongoCadmusRepository repository = Prepare();
         repository.SetItemGroupId(["item-001"], "a.b");
 
-        DataPage<string> page = repository.GetDistinctGroupIdsAsync(
-            new PagingOptions { PageSize = 0 }, ".")
-            .GetAwaiter().GetResult();
+        DataPage<string> page = await repository.GetDistinctGroupIdsAsync(
+            new PagingOptions { PageSize = 0 }, ".");
 
         Assert.Equal(["a.b"], page.Items);
     }
 
     [Fact]
-    public void GetGroupLayersCount_NoGroupItems_0()
+    public async Task GetGroupLayersCount_NoGroupItems_0()
     {
         MongoCadmusRepository repository = Prepare();
 
-        Assert.Equal(0, repository.GetGroupLayersCountAsync("not-existing")
-            .GetAwaiter().GetResult());
+        Assert.Equal(0, await repository.GetGroupLayersCountAsync("not-existing"));
     }
 
     [Fact]
-    public void GetGroupLayersCount_EmptyLayersExcluded()
+    public async Task GetGroupLayersCount_EmptyLayersExcluded()
     {
         MongoCadmusRepository repository = Prepare();
         // item-001 is in g00 and has a layer with 2 fragments; add an empty
@@ -405,10 +405,8 @@ public sealed class MongoRepositoryQueryTest
         layer.AddFragment(new CommentLayerFragment { Location = "1.1" });
         repository.AddPart(layer);
 
-        Assert.Equal(1, repository.GetGroupLayersCountAsync("g00")
-            .GetAwaiter().GetResult());
-        Assert.Equal(1, repository.GetGroupLayersCountAsync("g01")
-            .GetAwaiter().GetResult());
+        Assert.Equal(1, await repository.GetGroupLayersCountAsync("g00"));
+        Assert.Equal(1, await repository.GetGroupLayersCountAsync("g01"));
     }
     #endregion
 
@@ -553,7 +551,7 @@ public sealed class MongoRepositoryQueryTest
                 ItemId = "item-002",
                 TypeId = "it.vedph.unknown",
                 Content = new BsonDocument("id", "unknown")
-            });
+            }, null, TestContext.Current.CancellationToken);
 
         Assert.Throws<InvalidOperationException>(
             () => repository.GetPart<IPart>("unknown"));
@@ -648,7 +646,8 @@ public sealed class MongoRepositoryQueryTest
                 TypeId = "it.vedph.token-text-layer",
                 RoleId = PartBase.FR_PREFIX + "zzz",
                 Content = new BsonDocument("id", "odd-layer")
-            });
+            },
+            cancellationToken: TestContext.Current.CancellationToken);
 
         IList<LayerPartInfo> infos = repository.GetItemLayerInfo("item-001",
             false);

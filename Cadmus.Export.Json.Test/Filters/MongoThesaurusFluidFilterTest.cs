@@ -58,7 +58,7 @@ public sealed class MongoThesaurusFluidFilterTest
 
     private static Task<FluidValue> ApplyAsync(IFluidFilter filter, string input)
     {
-        return filter.Apply(new StringValue(input), FilterArguments.Empty,
+        return filter.Apply(StringValue.Create(input), FilterArguments.Empty,
             new TemplateContext()).AsTask();
     }
 
@@ -70,7 +70,7 @@ public sealed class MongoThesaurusFluidFilterTest
 
         FluidValue result = await ApplyAsync(filter, "$[languages|grc]");
 
-        Assert.Equal("Ancient Greek", result.ToStringValue());
+        Assert.Equal("Ancient Greek", result.ToStringValue(new TemplateContext()));
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class MongoThesaurusFluidFilterTest
         FluidValue result = await ApplyAsync(filter,
             "Language: $[languages|eng].");
 
-        Assert.Equal("Language: English.", result.ToStringValue());
+        Assert.Equal("Language: English.", result.ToStringValue(new TemplateContext()));
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class MongoThesaurusFluidFilterTest
         FluidValue result = await ApplyAsync(filter,
             "$[languages|grc] and $[languages|ita]");
 
-        Assert.Equal("Ancient Greek and Italian", result.ToStringValue());
+        Assert.Equal("Ancient Greek and Italian", result.ToStringValue(new TemplateContext()));
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class MongoThesaurusFluidFilterTest
 
         FluidValue result = await ApplyAsync(filter, "$[languages|xyz]");
 
-        Assert.Equal("$[languages|xyz]", result.ToStringValue());
+        Assert.Equal("$[languages|xyz]", result.ToStringValue(new TemplateContext()));
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class MongoThesaurusFluidFilterTest
 
         FluidValue result = await ApplyAsync(filter, "$[nope|grc]");
 
-        Assert.Equal("$[nope|grc]", result.ToStringValue());
+        Assert.Equal("$[nope|grc]", result.ToStringValue(new TemplateContext()));
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class MongoThesaurusFluidFilterTest
 
         FluidValue result = await ApplyAsync(filter, "just plain text");
 
-        Assert.Equal("just plain text", result.ToStringValue());
+        Assert.Equal("just plain text", result.ToStringValue(new TemplateContext()));
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public sealed class MongoThesaurusFluidFilterTest
         FluidValue result = await filter.Apply(input, FilterArguments.Empty,
             new TemplateContext());
 
-        Assert.Equal(42, (int)result.ToNumberValue());
+        Assert.Equal(42, (int)result.ToNumberValue(new TemplateContext()));
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public sealed class MongoThesaurusFluidFilterTest
         MongoThesaurusFluidFilter filter = GetConfiguredFilter();
 
         FluidValue first = await ApplyAsync(filter, "$[languages|grc]");
-        Assert.Equal("Ancient Greek", first.ToStringValue());
+        Assert.Equal("Ancient Greek", first.ToStringValue(new TemplateContext()));
 
         // even after the underlying thesaurus is gone, a previously cached
         // lookup for the same filter instance should still resolve
@@ -159,7 +159,7 @@ public sealed class MongoThesaurusFluidFilterTest
             TestContext.Current.CancellationToken);
 
         FluidValue second = await ApplyAsync(filter, "$[languages|ita]");
-        Assert.Equal("Italian", second.ToStringValue());
+        Assert.Equal("Italian", second.ToStringValue(new TemplateContext()));
     }
 
     [Fact]

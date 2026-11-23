@@ -61,13 +61,18 @@ public sealed class MongoDatabaseManagerTest
         IMongoDatabase db = _client.GetDatabase(DB_NAME);
         Assert.Equal(1, db.GetCollection<BsonDocument>(
             MongoFacetDefinition.COLLECTION).CountDocuments(
-            FilterDefinition<BsonDocument>.Empty));
+            FilterDefinition<BsonDocument>.Empty,
+            cancellationToken: TestContext.Current.CancellationToken));
+
         Assert.Equal(1, db.GetCollection<BsonDocument>(
             MongoFlagDefinition.COLLECTION).CountDocuments(
-            FilterDefinition<BsonDocument>.Empty));
+            FilterDefinition<BsonDocument>.Empty,
+            cancellationToken: TestContext.Current.CancellationToken));
+
         Assert.Equal(1, db.GetCollection<BsonDocument>(
             MongoThesaurus.COLLECTION).CountDocuments(
-            FilterDefinition<BsonDocument>.Empty));
+            FilterDefinition<BsonDocument>.Empty,
+            cancellationToken: TestContext.Current.CancellationToken));
 
         // indexes for the main queries
         HashSet<string> items = GetIndexNames(MongoItem.COLLECTION);
@@ -77,6 +82,8 @@ public sealed class MongoDatabaseManagerTest
             GetIndexNames(MongoPart.COLLECTION));
         Assert.Contains("referenceId_1_timeModified_-1",
             GetIndexNames(MongoHistoryPart.COLLECTION));
+        Assert.Contains("referenceId_1_timeModified_-1",
+            GetIndexNames(MongoHistoryItem.COLLECTION));
     }
 
     [Fact]
@@ -85,7 +92,9 @@ public sealed class MongoDatabaseManagerTest
         MongoDatabaseManager manager = Reset();
         // a legacy database with just the default ID index
         _client.GetDatabase(DB_NAME).GetCollection<BsonDocument>(
-            MongoItem.COLLECTION).InsertOne(new BsonDocument("_id", "x"));
+            MongoItem.COLLECTION).InsertOne(new BsonDocument("_id", "x"),
+            cancellationToken: TestContext.Current.CancellationToken);
+
         Assert.Equal(["_id_"], GetIndexNames(MongoItem.COLLECTION));
 
         manager.EnsureIndexes(CONNECTION);
@@ -97,7 +106,8 @@ public sealed class MongoDatabaseManagerTest
         // data is untouched
         Assert.Equal(1, _client.GetDatabase(DB_NAME)
             .GetCollection<BsonDocument>(MongoItem.COLLECTION)
-            .CountDocuments(FilterDefinition<BsonDocument>.Empty));
+            .CountDocuments(FilterDefinition<BsonDocument>.Empty,
+            cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -111,7 +121,8 @@ public sealed class MongoDatabaseManagerTest
         Assert.True(manager.DatabaseExists(CONNECTION));
         Assert.Equal(0, _client.GetDatabase(DB_NAME)
             .GetCollection<BsonDocument>(MongoFacetDefinition.COLLECTION)
-            .CountDocuments(FilterDefinition<BsonDocument>.Empty));
+            .CountDocuments(FilterDefinition<BsonDocument>.Empty,
+            cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]

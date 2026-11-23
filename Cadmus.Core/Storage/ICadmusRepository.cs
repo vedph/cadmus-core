@@ -341,6 +341,42 @@ public partial interface ICadmusRepository
     HistoryPart<T>? GetHistoryPart<T>(string id) where T : class, IPart;
 
     /// <summary>
+    /// Gets the specified history part with its raw content, i.e. the JSON
+    /// code representing the part as it was saved. This does not require
+    /// the part to be instantiated, so it works for any part type.
+    /// </summary>
+    /// <remarks>The default implementation is based on
+    /// <see cref="GetHistoryPart{T}(string)"/>, serializing the part with
+    /// camel-cased property names; storage implementations should override
+    /// it to return the stored content as it is.</remarks>
+    /// <param name="id">The history part's identifier.</param>
+    /// <returns>The history part with its content, or null if not found.
+    /// </returns>
+    HistoryPartContent? GetHistoryPartContent(string id)
+    {
+        HistoryPart<IPart>? part = GetHistoryPart<IPart>(id);
+        if (part == null) return null;
+
+        return new HistoryPartContent(new HistoryPartInfo
+        {
+            Id = part.Id,
+            ItemId = part.Part.ItemId,
+            TypeId = part.Part.TypeId,
+            RoleId = part.Part.RoleId,
+            TimeCreated = part.Part.TimeCreated,
+            CreatorId = part.Part.CreatorId,
+            TimeModified = part.TimeModified,
+            UserId = part.UserId,
+            ReferenceId = part.ReferenceId,
+            Status = part.Status
+        },
+        System.Text.Json.JsonSerializer.Serialize(part.Part,
+            part.Part.GetType(),
+            new System.Text.Json.JsonSerializerOptions(
+                System.Text.Json.JsonSerializerDefaults.Web)));
+    }
+
+    /// <summary>
     /// Deletes the specified history part.
     /// </summary>
     /// <param name="id">The history part's identifier.</param>

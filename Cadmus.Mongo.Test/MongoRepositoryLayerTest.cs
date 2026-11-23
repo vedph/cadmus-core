@@ -311,7 +311,7 @@ public sealed class MongoRepositoryLayerTest
         Assert.Equal(EditStatus.Updated, history.Status);
         Assert.Equal("patcher", history.UserId);
         HistoryPart<IPart>? historyPart =
-            repository.GetHistoryPart<IPart>(history.Id);
+            repository.GetHistoryPart<IPart>(history.Id!);
         Assert.Single(Assert.IsType<
             TokenTextLayerPart<CommentLayerFragment>>(historyPart!.Part)
             .Fragments);
