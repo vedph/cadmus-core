@@ -1,5 +1,12 @@
 # History
 
+## 18.1.1 [not published]
+
+- 2026-11-26:
+  - updated Docker files.
+  - updated packages.
+  - added Iconclass support to `Cadmus.Bricks.Api`.
+
 ## 18.1.0
 
 - 2026-11-23:

@@ -1,6 +1,6 @@
 <Project>
 	<PropertyGroup>
-		<Version>18.1.0</Version>
+		<Version>18.1.1</Version>
 		<UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
 	</PropertyGroup>
 </Project>

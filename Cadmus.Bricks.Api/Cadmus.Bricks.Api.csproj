@@ -18,6 +18,7 @@
 		<PackageReference Include="Fusi.Api.Auth.Controllers" />
 		<PackageReference Include="Fusi.Api.Auth.Models" />
 		<PackageReference Include="Fusi.DbManager.PgSql" />
+		<PackageReference Include="Iconclass.Api.Controllers" />
 		<PackageReference Include="MessagingApi" />
 		<PackageReference Include="Microsoft.AspNetCore.OpenApi" />
 		<PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="All" />

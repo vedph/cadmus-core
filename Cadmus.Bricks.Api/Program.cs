@@ -2,6 +2,7 @@ using Cadmus.Bricks.Api.Services;
 using Fusi.Api.Auth.Controllers;
 using Fusi.Api.Auth.Models;
 using Fusi.Api.Auth.Services;
+using Iconclass.Api.Controllers;
 using MessagingApi;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
@@ -164,6 +165,55 @@ public class Program
     }
     #endregion
 
+    #region Iconclass
+    private static void ConfigureIconclass(IServiceCollection services,
+        ConfigurationManager configuration)
+    {
+        IConfigurationSection section = configuration.GetSection("Iconclass");
+        string? cs = configuration.GetConnectionString("Iconclass");
+
+        // Iconclass is an optional service of this API: without a connection
+        // string it is not added, so that the other services are unaffected
+        if (string.IsNullOrWhiteSpace(cs))
+        {
+            Console.WriteLine("Iconclass: no connection string, " +
+                "Iconclass API not enabled");
+            return;
+        }
+
+        services.AddIconclassServices(options =>
+        {
+            options.ConnectionString = cs;
+            // a local copy of https://github.com/iconclass/data, used to
+            // seed the database when missing; when empty, the database
+            // must be already populated (e.g. with the icocl tool)
+            options.DataDirectory = section.GetValue<string>("DataDirectory");
+            options.Languages = section.GetSection("Languages")
+                .Get<string[]>();
+            options.IncludeShakespeare = section.GetValue(
+                "IncludeShakespeare", true);
+            options.EnableAutoInitialization = section.GetValue(
+                "EnableAutoInitialization", true);
+            options.InitializationDelaySeconds = section.GetValue(
+                "InitializationDelaySeconds", 0);
+            options.InitializationRetryCount = section.GetValue(
+                "InitializationRetryCount", 10);
+            // a failure in Iconclass initialization must not stop the
+            // whole API: Iconclass endpoints just return 503
+            options.StopOnInitializationFailure = section.GetValue(
+                "StopOnInitializationFailure", false);
+            options.DefaultLanguage = section.GetValue("DefaultLanguage",
+                "en")!;
+            options.MaxPageSize = section.GetValue("MaxPageSize", 100);
+            options.MaxExpandedTerms = section.GetValue("MaxExpandedTerms",
+                10);
+            options.EnableWikidata = section.GetValue("EnableWikidata", true);
+            options.WikidataUserAgent = section.GetValue<string>(
+                "WikidataUserAgent");
+        });
+    }
+    #endregion
+
     #region MUFI
     private static void ConfigureMufi(IServiceCollection services)
     {
@@ -215,6 +265,12 @@ public class Program
         ConfigureMol(builder.Services, builder.Configuration);
         // configure MUFI
         ConfigureMufi(builder.Services);
+        // configure Iconclass
+        ConfigureIconclass(builder.Services, builder.Configuration);
+        // controllers are activated as services: register those added by
+        // the above modules too (e.g. Iconclass), which were not yet known
+        // when AddControllersAsServices was first called
+        builder.Services.AddControllers().AddControllersAsServices();
         // configure TaxoStore
         ConfigureTaxoStoreServices(builder.Services, builder.Configuration);
 
