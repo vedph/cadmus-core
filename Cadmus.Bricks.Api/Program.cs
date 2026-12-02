@@ -4,9 +4,7 @@ using Fusi.Api.Auth.Models;
 using Fusi.Api.Auth.Services;
 using Iconclass.Api.Controllers;
 using MessagingApi;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -15,16 +13,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Logging;
-using Microsoft.IdentityModel.Tokens;
 using Mol.Api.Controllers;
 using Mufi.Api.Controllers;
-using Mufi.Core;
-using Mufi.LiteDB;
 using Scalar.AspNetCore;
 using System;
-using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 using TaxoStore.Api.Controllers;
 using TaxoStore.Api.Controllers.Services;
@@ -149,93 +142,6 @@ public class Program
     }
     #endregion
 
-    #region MOL
-    private static void ConfigureMol(IServiceCollection services,
-        ConfigurationManager configuration)
-    {
-        services.AddMolServices(options =>
-        {
-            options.Provider = MolDatabaseProvider.PostgreSQL;
-            options.ConnectionString = configuration.GetConnectionString("MolDatabase");
-            options.EnableAutoInitialization = configuration.GetSection("Mol")
-                .GetValue<bool>("EnableAutoInitialization", true);
-            options.InitializationDelaySeconds = configuration.GetSection("Mol")
-                .GetValue<int>("InitializationDelaySeconds", 20);
-        });
-    }
-    #endregion
-
-    #region Iconclass
-    private static void ConfigureIconclass(IServiceCollection services,
-        ConfigurationManager configuration)
-    {
-        IConfigurationSection section = configuration.GetSection("Iconclass");
-        string? cs = configuration.GetConnectionString("Iconclass");
-
-        // Iconclass is an optional service of this API: without a connection
-        // string it is not added, so that the other services are unaffected
-        if (string.IsNullOrWhiteSpace(cs))
-        {
-            Console.WriteLine("Iconclass: no connection string, " +
-                "Iconclass API not enabled");
-            return;
-        }
-
-        services.AddIconclassServices(options =>
-        {
-            options.ConnectionString = cs;
-            // a local copy of https://github.com/iconclass/data, used to
-            // seed the database when missing; when empty, the database
-            // must be already populated (e.g. with the icocl tool)
-            options.DataDirectory = section.GetValue<string>("DataDirectory");
-            options.Languages = section.GetSection("Languages")
-                .Get<string[]>();
-            options.IncludeShakespeare = section.GetValue(
-                "IncludeShakespeare", true);
-            options.EnableAutoInitialization = section.GetValue(
-                "EnableAutoInitialization", true);
-            options.InitializationDelaySeconds = section.GetValue(
-                "InitializationDelaySeconds", 0);
-            options.InitializationRetryCount = section.GetValue(
-                "InitializationRetryCount", 10);
-            // a failure in Iconclass initialization must not stop the
-            // whole API: Iconclass endpoints just return 503
-            options.StopOnInitializationFailure = section.GetValue(
-                "StopOnInitializationFailure", false);
-            options.DefaultLanguage = section.GetValue("DefaultLanguage",
-                "en")!;
-            options.MaxPageSize = section.GetValue("MaxPageSize", 100);
-            options.MaxExpandedTerms = section.GetValue("MaxExpandedTerms",
-                10);
-            options.EnableWikidata = section.GetValue("EnableWikidata", true);
-            options.WikidataUserAgent = section.GetValue<string>(
-                "WikidataUserAgent");
-        });
-    }
-    #endregion
-
-    #region MUFI
-    private static void ConfigureMufi(IServiceCollection services)
-    {
-        // configure MUFI service
-        services.AddSingleton<IMufiRepository>(_ =>
-        {
-            string path = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
-            return new LiteDBMufiRepository(
-                new MufiRepositoryOptions
-                {
-                    Source = Path.Combine(path, "mufi.db")
-                });
-        });
-
-        // configure services
-        services.AddControllers()
-            .AddApplicationPart(typeof(MolController).Assembly)
-            .AddApplicationPart(typeof(MufiController).Assembly)
-            .AddControllersAsServices();
-    }
-    #endregion
-
     public static async Task Main(string[] args)
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -261,12 +167,29 @@ public class Program
         // add response caching
         builder.Services.AddResponseCaching();
 
-        // configure MOL
-        ConfigureMol(builder.Services, builder.Configuration);
-        // configure MUFI
-        ConfigureMufi(builder.Services);
+        // MOL (endpoints under api/mol)
+        builder.Services.AddMolServices(options =>
+        {
+            options.Provider = MolDatabaseProvider.PostgreSQL;
+            options.ConnectionString = builder.Configuration.GetConnectionString("Mol");
+            options.StopOnInitializationFailure = false;
+        });
+
+        // MUFI (endpoints under api/mufi)
+        builder.Services.AddMufiServices(builder.Configuration);
+
         // configure Iconclass
-        ConfigureIconclass(builder.Services, builder.Configuration);
+        IConfigurationSection section = config.GetSection("Iconclass");
+        builder.Services.AddIconclassServices(options =>
+        {
+            options.ConnectionString = config.GetConnectionString("Iconclass");
+            options.DataDirectory = section["DataDirectory"];
+            options.Languages = section.GetSection("Languages").Get<string[]>();
+            options.InitializationDelaySeconds =
+                section.GetValue("InitializationDelaySeconds", 0);
+            options.WikidataUserAgent = section["WikidataUserAgent"];
+        });
+
         // controllers are activated as services: register those added by
         // the above modules too (e.g. Iconclass), which were not yet known
         // when AddControllersAsServices was first called

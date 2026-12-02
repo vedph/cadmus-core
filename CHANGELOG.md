@@ -1,7 +1,10 @@
 # History
 
-## 18.1.1 [not published]
+## 18.1.2
 
+- 2026-12-02:
+  - bricks API: use new API data providers for MUFI and MOL.
+  - updated packages.
 - 2026-11-26:
   - updated Docker files.
   - updated packages.
