@@ -39,4 +39,11 @@
 		<PackageReference Include="TaxoStore.PgSql" />
 	</ItemGroup>
 
+	<ItemGroup Condition="'$(Configuration)'=='Debug'">
+		<ProjectReference Include="..\Cadmus.Api.Security\Cadmus.Api.Security.csproj" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(Configuration)'=='Release'">
+		<PackageReference Include="Cadmus.Api.Security" />
+	</ItemGroup>
+
 </Project>

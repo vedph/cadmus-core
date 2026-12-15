@@ -1,3 +1,4 @@
+using Cadmus.Api.Security;
 using Cadmus.Bricks.Api.Services;
 using Fusi.Api.Auth.Controllers;
 using Fusi.Api.Auth.Models;
@@ -5,7 +6,6 @@ using Fusi.Api.Auth.Services;
 using Iconclass.Api.Controllers;
 using MessagingApi;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -26,43 +26,6 @@ namespace Cadmus.Bricks.Api;
 
 public class Program
 {
-    #region CORS
-    private static void ConfigureCorsServices(IServiceCollection services,
-        ConfigurationManager config)
-    {
-        string[] origins = ["http://localhost:4200"];
-
-        IConfigurationSection section = config.GetSection("AllowedOrigins");
-        if (section.Exists())
-        {
-            origins = [.. section.AsEnumerable()
-                    .Where(p => !string.IsNullOrWhiteSpace(p.Value))
-                    .Select(p => p.Value!.Trim())
-                    .Distinct()];
-        }
-
-        // a "*" origin means any origin: the CORS protocol forbids
-        // combining a wildcard origin with credentials, so in this case
-        // we allow any origin without credentials
-        bool anyOrigin = origins.Contains("*");
-
-        services.AddCors(o => o.AddPolicy("CorsPolicy", builder =>
-        {
-            builder.AllowAnyMethod().AllowAnyHeader();
-
-            if (anyOrigin)
-            {
-                builder.AllowAnyOrigin();
-            }
-            else
-            {
-                // https://github.com/aspnet/SignalR/issues/2110 for AllowCredentials
-                builder.AllowCredentials().WithOrigins(origins);
-            }
-        }));
-    }
-    #endregion
-
     #region Messaging
     private static void ConfigureMessagingServices(IServiceCollection services,
         ConfigurationManager configuration)
@@ -157,8 +120,9 @@ public class Program
             .AddControllersAsServices();
         builder.Services.AddOpenApi();
 
-        // configure CORS
-        ConfigureCorsServices(builder.Services, builder.Configuration);
+        // security (Server header, HSTS options, safe proxy) and CORS
+        builder.Services.AddCadmusSecurity(builder.Configuration);
+        builder.Services.AddCadmusCors(builder.Configuration);
 
         // configure authentication
         ConfigureMessagingServices(builder.Services, builder.Configuration);
@@ -205,38 +169,22 @@ public class Program
         // seed auth database
         await app.SeedAuthAsync();
 
-        // configure the HTTP request pipeline
-        app.MapOpenApi();
-        app.MapScalarApiReference(options => options.WithTitle("Tree Store Test API"));
-
-        // https://docs.microsoft.com/en-us/aspnet/core/host-and-deploy/linux-nginx?view=aspnetcore-2.2#configure-a-reverse-proxy-server
-        app.UseForwardedHeaders(new ForwardedHeadersOptions
-        {
-            ForwardedHeaders = ForwardedHeaders.XForwardedFor
-                | ForwardedHeaders.XForwardedProto
-        });
-
-        // CORS
-        app.UseCors("CorsPolicy");
-
-        // configure the HTTP request pipeline
-        if (app.Environment.IsDevelopment())
-        {
-            app.UseDeveloperExceptionPage();
-        }
-        else
-        {
-            // https://docs.microsoft.com/en-us/aspnet/core/security/enforcing-ssl?view=aspnetcore-5.0&tabs=visual-studio
-            app.UseExceptionHandler("/Error");
-            if (config.GetValue<bool>("Server:UseHSTS"))
-            {
-                Console.WriteLine("Using HSTS");
-                app.UseHsts();
-            }
-        }
-
+        // security pipeline (see Cadmus.Api.Security): forwarded headers
+        // (first, so that everything after it sees the client IP and the
+        // original scheme), security headers, exception handler, HTTPS
+        // (HSTS and redirection when enabled in Server), CORS, authentication
+        SecurityConfigurator.UseCadmusForwardedHeaders(app, config);
+        SecurityConfigurator.UseSecurityHeaders(app, config);
+        SecurityConfigurator.UseCadmusExceptionHandler(app, app.Environment);
+        SecurityConfigurator.UseCadmusHttps(app, config, app.Environment);
+        app.UseCors(SecurityConfigurator.CorsPolicyName);
+        app.UseAuthentication();
         app.UseResponseCaching();
         app.UseAuthorization();
+
+        // endpoints
+        app.MapOpenApi();
+        app.MapScalarApiReference(options => options.WithTitle("Tree Store Test API"));
         app.MapControllers();
         app.Run();
     }

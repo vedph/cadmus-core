@@ -4,64 +4,65 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Unified version for all packages -->
-    <PackageVersion Include="Cadmus.Api.Config" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Api.Controllers.Export" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Api.Controllers.Import" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Api.Controllers" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Api.Models" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Api.Services" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Api" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Bricks.Api" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Core" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Cli.Core" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Core.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Export" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Export.ML" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Export.ML.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Export.Rdf" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Export.Rdf.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Export.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.General.Parts" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.General.Parts.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Graph" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Graph.Api" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Graph.Ef" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Graph.Ef.PgSql" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Graph.Ef.PgSql.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Graph.Ef.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Graph.Extras" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Graph.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Import" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Import.Excel" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Import.Excel.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Import.Proteus" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Import.Proteus.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Import.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Index" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Index.Ef.PgSql" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Index.Ef.PgSql.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Index.PgSql" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Index.PgSql.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Index.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Mat.Bricks" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Mongo" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Mongo.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Philology.Parts" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Philology.Parts.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Philology.Tools" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Philology.Tools.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Refs.Bricks" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Seed" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Seed.General.Parts" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Seed.General.Parts.Test" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Seed.Test" Version="18.1.2" />
-    <PackageVersion Include="cadmus-mig" Version="18.1.2" />
-    <PackageVersion Include="cadmus-tool" Version="18.1.2" />
-    <PackageVersion Include="CadmusPreviewBuilder" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Seed.Philology.Parts" Version="18.1.2" />
-    <PackageVersion Include="Cadmus.Seed.Philology.Parts.Test" Version="18.1.2" />
-    <PackageVersion Include="Proteus.Rendering" Version="18.1.2" />
-    <PackageVersion Include="Proteus.Rendering.Test" Version="18.1.2" />
+    <PackageVersion Include="Cadmus.Api.Config" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Api.Controllers.Export" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Api.Controllers.Import" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Api.Controllers" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Api.Models" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Api.Security" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Api.Services" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Api" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Bricks.Api" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Core" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Cli.Core" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Core.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Export" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Export.ML" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Export.ML.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Export.Rdf" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Export.Rdf.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Export.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.General.Parts" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.General.Parts.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Graph" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Graph.Api" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Graph.Ef" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Graph.Ef.PgSql" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Graph.Ef.PgSql.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Graph.Ef.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Graph.Extras" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Graph.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Import" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Import.Excel" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Import.Excel.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Import.Proteus" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Import.Proteus.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Import.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Index" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Index.Ef.PgSql" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Index.Ef.PgSql.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Index.PgSql" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Index.PgSql.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Index.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Mat.Bricks" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Mongo" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Mongo.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Philology.Parts" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Philology.Parts.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Philology.Tools" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Philology.Tools.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Refs.Bricks" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Seed" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Seed.General.Parts" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Seed.General.Parts.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Seed.Test" Version="$(Version)" />
+    <PackageVersion Include="cadmus-mig" Version="$(Version)" />
+    <PackageVersion Include="cadmus-tool" Version="$(Version)" />
+    <PackageVersion Include="CadmusPreviewBuilder" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Seed.Philology.Parts" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Seed.Philology.Parts.Test" Version="$(Version)" />
+    <PackageVersion Include="Proteus.Rendering" Version="$(Version)" />
+    <PackageVersion Include="Proteus.Rendering.Test" Version="$(Version)" />
     <!-- External dependencies for all packages -->
     <PackageVersion Include="Bogus" Version="35.6.5" />
     <PackageVersion Include="Cadmus.Codicology.Parts" Version="10.0.0" />
@@ -76,11 +77,11 @@
     <PackageVersion Include="EFCore.NamingConventions" Version="11.0.0" />
     <PackageVersion Include="Fluid.Core" Version="3.0.1" />
     <PackageVersion Include="Fusi.Antiquity" Version="7.0.1" />
-    <PackageVersion Include="Fusi.Api.Auth.Controllers" Version="8.0.0" />
-    <PackageVersion Include="Fusi.Api.Auth.Models" Version="8.0.0" />
+    <PackageVersion Include="Fusi.Api.Auth.Controllers" Version="8.0.1" />
+    <PackageVersion Include="Fusi.Api.Auth.Models" Version="8.0.1" />
     <PackageVersion Include="Fusi.DbManager" Version="7.0.0" />
     <PackageVersion Include="Fusi.DbManager.PgSql" Version="7.0.0" />
-    <PackageVersion Include="Fusi.Cli.Auth" Version="8.0.0" />
+    <PackageVersion Include="Fusi.Cli.Auth" Version="8.0.1" />
     <PackageVersion Include="Fusi.Microsoft.Extensions.Configuration.InMemoryJson" Version="6.0.0" />
     <PackageVersion Include="Fusi.Text" Version="8.0.2" />
     <PackageVersion Include="Fusi.Tools" Version="10.0.0" />
@@ -93,29 +94,30 @@
     <PackageVersion Include="McMaster.NETCore.Plugins" Version="2.0.0" />
     <PackageVersion Include="MessagingApi" Version="7.1.0" />
     <PackageVersion Include="MessagingApi.SendGrid" Version="7.1.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.Authorization" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Core" Version="2.3.14" />
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Abstractions" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.FileExtensions" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.FileProviders.Physical" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authorization" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Core" Version="2.3.15" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Abstractions" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.FileExtensions" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.FileProviders.Physical" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="11.0.1" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
-    <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.100" />
+    <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.101" />
     <PackageVersion Include="Mol.Api.Controllers" Version="2.0.1" />
     <PackageVersion Include="Mol.PgSql" Version="2.0.1" />
     <PackageVersion Include="MongoDB.Bson" Version="3.14.1" />
@@ -126,17 +128,17 @@
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
     <PackageVersion Include="NPOI" Version="2.8.1" />
     <PackageVersion Include="Polly" Version="8.9.1" />
-    <PackageVersion Include="Proteus.Core" Version="15.0.1" />
-    <PackageVersion Include="Proteus.Entries" Version="15.0.1" />
-    <PackageVersion Include="Proteus.Text.Xml" Version="15.0.1" />
-    <PackageVersion Include="Scalar.AspNetCore" Version="3.4.1" />
-    <PackageVersion Include="Serilog" Version="4.4.1" />
-    <PackageVersion Include="Serilog.AspNetCore" Version="11.0.0" />
+    <PackageVersion Include="Proteus.Core" Version="16.0.3" />
+    <PackageVersion Include="Proteus.Entries" Version="16.0.3" />
+    <PackageVersion Include="Proteus.Text.Xml" Version="16.0.3" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="3.5.1" />
+    <PackageVersion Include="Serilog" Version="4.4.2" />
+    <PackageVersion Include="Serilog.AspNetCore" Version="11.0.1" />
     <PackageVersion Include="Serilog.Exceptions" Version="8.4.0" />
-    <PackageVersion Include="Serilog.Extensions.Hosting" Version="11.0.0" />
-    <PackageVersion Include="Serilog.Extensions.Logging" Version="11.0.0" />
-    <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.1" />
-    <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageVersion Include="Serilog.Extensions.Hosting" Version="11.0.1" />
+    <PackageVersion Include="Serilog.Extensions.Logging" Version="11.0.1" />
+    <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
+    <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
     <PackageVersion Include="Serilog.Sinks.Postgresql.Alternative" Version="4.4.0" />
     <PackageVersion Include="Spectre.Console" Version="0.57.2" />
     <PackageVersion Include="Spectre.Console.Cli" Version="0.57.2" />
@@ -145,6 +147,6 @@
     <PackageVersion Include="TaxoStore.Cli.Core" Version="3.1.0" />
     <PackageVersion Include="TaxoStore.Core" Version="3.1.0" />
     <PackageVersion Include="TaxoStore.PgSql" Version="3.1.0" />
-    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 </Project>

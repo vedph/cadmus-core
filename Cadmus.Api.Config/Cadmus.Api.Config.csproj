@@ -43,10 +43,12 @@
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(Configuration)'=='Debug'">
+		<ProjectReference Include="..\Cadmus.Api.Security\Cadmus.Api.Security.csproj" />
 		<ProjectReference Include="..\Cadmus.Api.Services\Cadmus.Api.Services.csproj" />
 		<ProjectReference Include="..\Cadmus.Graph.Extras\Cadmus.Graph.Extras.csproj" />
 	</ItemGroup>
 	<ItemGroup Condition="'$(Configuration)'=='Release'">
+		<PackageReference Include="Cadmus.Api.Security" />
 		<PackageReference Include="Cadmus.Api.Services" />
 		<PackageReference Include="Cadmus.Graph.Extras" />
 	</ItemGroup>

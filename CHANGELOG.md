@@ -1,5 +1,20 @@
 # History
 
+## 18.2.0
+
+- 2026-12-15: ⚠️ security hardening of the API. Derived APIs should replace their hand-written security pipeline in `Program.cs` with a call to `ServiceConfigurator.UseSecurityPipeline(app, config)` right after `builder.Build()`: see the deployment documentation.
+  - new `Cadmus.Api.Security` library (lightweight, also used by `Cadmus.Bricks.Api`), with:
+    - security headers middleware (`SecurityHeaders` settings): `X-Content-Type-Options`, `X-Frame-Options`, `Content-Security-Policy` (with `frame-ancestors`; a relaxed policy for the Scalar/OpenAPI pages), `Referrer-Policy`, `Permissions-Policy`, `X-Permitted-Cross-Domain-Policies`, `Cross-Origin-Opener-Policy`, and `Cache-Control: no-store` for responses not setting their own caching. Each header can be overridden or omitted, and all of them disabled.
+    - the `Server: Kestrel` header is no longer sent.
+    - configurable HSTS (`Server:HstsMaxAgeDays`, default 365; `Server:HstsIncludeSubDomains`; `Server:HstsPreload`) and HTTPS redirection port (`Server:HttpsPort`).
+    - exception handler returning a generic RFC 9457 problem in production, rather than re-executing the non-existing `/Error` path.
+    - forwarded headers and CORS configuration moved from `Cadmus.Api.Config` (which delegates to them). When the `ForwardedHeaders` section is missing, the private networks are trusted (as in the default `appsettings.json`), so that APIs behind a dockerized reverse proxy get the client IP and scheme. CORS origins are normalized by removing trailing slashes, which prevented them from matching.
+    - `SafeProxyService` and `SecretMasker`.
+  - `ServiceConfigurator.UseSecurityPipeline`: adds forwarded headers, security headers, exception handler, HSTS, HTTPS redirection, CORS, authentication, rate limiter (after authentication) and authorization in the right order.
+  - 🐛 `ProxyController` (`api/proxy`) was an anonymous open proxy, which could be used to reach internal services (SSRF, e.g. databases in the Docker network or cloud metadata endpoints), forwarded all client headers (including the user's JWT) to third parties, copied the target response headers (like `Set-Cookie`), and could serve arbitrary HTML from the API origin. It now requires authentication, and uses `SafeProxyService`, which accepts only `http`/`https` URIs, refuses private, loopback and link-local destinations (checked on the connected address, also when following redirects), optionally restricts targets to `Proxy:AllowedHosts`, forwards only `Accept-Language` (configurable, never credentials), returns only data content types, and limits time and size. The `Cadmus.Bricks.Api` proxy uses the same service, but remains anonymous as this is a public API.
+  - 🐛 `ServiceConfigurator.DumpEnvironmentVars` logged secrets (JWT key, passwords, connection strings) in clear text: they are now masked.
+  - updated packages.
+
 ## 18.1.2
 
 - 2026-12-02:

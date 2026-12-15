@@ -49,13 +49,17 @@ using System.Threading;
 using Cadmus.Graph.Extras;
 using Cadmus.Export;
 using Cadmus.Export.Config;
+using Cadmus.Api.Security;
 
 namespace Cadmus.Api.Config;
 
 public static class ServiceConfigurator
 {
     /// <summary>
-    /// Dumps the environment variables in the log.
+    /// Dumps the environment variables in the log. Secrets (like passwords,
+    /// keys, tokens, and passwords in connection strings) are masked, as
+    /// the log can be read by others (e.g. via <c>docker logs</c>) and can
+    /// be stored in files or databases.
     /// </summary>
     public static void DumpEnvironmentVars()
     {
@@ -69,7 +73,10 @@ public static class ServiceConfigurator
         }
 
         foreach (string key in keys.Order())
-            Log.Information("{Key} = {Value}", key, dct[key]);
+        {
+            Log.Information("{Key} = {Value}", key,
+                SecretMasker.MaskValue(key, dct[key]?.ToString()));
+        }
     }
 
     #region Options
@@ -98,128 +105,47 @@ public static class ServiceConfigurator
     /// Configures the CORS services with the allowed origins defined in
     /// the configuration under <c>AllowedOrigins</c>. If no origins are defined,
     /// the default is <c>http://localhost:4200</c>. If the origin is <c>*</c>,
-    /// any origin is allowed.
+    /// any origin is allowed (without credentials). Trailing slashes are
+    /// removed from origins. See
+    /// <see cref="SecurityConfigurator.AddCadmusCors"/>.
     /// </summary>
     /// <param name="services">The services.</param>
     /// <param name="config">The configuration.</param>
     public static void ConfigureCorsServices(IServiceCollection services,
         IConfiguration config)
     {
-        string[] origins = ["http://localhost:4200"];
-
-        IConfigurationSection section = config.GetSection("AllowedOrigins");
-        if (section.Exists())
-        {
-            origins = [.. section.AsEnumerable()
-                    .Where(p => !string.IsNullOrWhiteSpace(p.Value))
-                    .Select(p => p.Value!.Trim())
-                    .Distinct()];
-        }
-
-        // a "*" origin means any origin: the CORS protocol forbids
-        // combining a wildcard origin with credentials, so in this case
-        // we allow any origin without credentials
-        bool anyOrigin = origins.Contains("*");
-
-        services.AddCors(o => o.AddPolicy("CorsPolicy", builder =>
-        {
-            builder.AllowAnyMethod().AllowAnyHeader();
-
-            if (anyOrigin)
-            {
-                builder.AllowAnyOrigin();
-            }
-            else
-            {
-                // https://github.com/aspnet/SignalR/issues/2110 for AllowCredentials
-                builder.AllowCredentials().WithOrigins(origins);
-            }
-        }));
+        Log.Information("CORS allowed origins: {Origins}",
+            string.Join(", ", SecurityConfigurator.GetAllowedOrigins(config)));
+        services.AddCadmusCors(config);
     }
     #endregion
 
     #region Forwarded headers
     /// <summary>
     /// Gets the forwarded headers options for use with a reverse proxy.
-    /// This lets the API (and its rate limiter) see the client's IP address
-    /// and the original scheme (e.g. https) rather than the proxy's ones.
-    /// The <c>X-Forwarded-*</c> headers are honored only when the request
-    /// comes from a trusted proxy, i.e. (besides localhost, which is always
-    /// trusted) one of the proxies listed in <c>ForwardedHeaders:KnownProxies</c>
-    /// (IP addresses) or belonging to the networks listed in
-    /// <c>ForwardedHeaders:KnownNetworks</c> (CIDR, e.g. <c>172.16.0.0/12</c>).
-    /// Setting <c>ForwardedHeaders:TrustAllProxies</c> to true trusts any
-    /// sender: use it only when the API port cannot be reached except via
-    /// the proxy, as otherwise anyone can fake its IP address.
-    /// <c>ForwardedHeaders:ForwardLimit</c> (default 1) is the number of
-    /// proxies in front of the API.
+    /// See <see cref="SecurityConfigurator.GetForwardedHeadersOptions"/>.
     /// </summary>
     /// <param name="config">The configuration.</param>
     /// <returns>Options.</returns>
     public static ForwardedHeadersOptions GetForwardedHeadersOptions(
-        IConfiguration config)
-    {
-        IConfigurationSection section = config.GetSection("ForwardedHeaders");
-
-        ForwardedHeadersOptions options = new()
-        {
-            ForwardedHeaders = ForwardedHeaders.XForwardedFor
-                | ForwardedHeaders.XForwardedProto,
-            ForwardLimit = Math.Max(1, section.GetValue("ForwardLimit", 1))
-        };
-
-        if (section.GetValue("TrustAllProxies", false))
-        {
-            Log.Warning("Forwarded headers: trusting all proxies");
-            options.KnownIPNetworks.Clear();
-            options.KnownProxies.Clear();
-            return options;
-        }
-
-        foreach (string proxy in section.GetSection("KnownProxies")
-            .Get<string[]>() ?? [])
-        {
-            if (IPAddress.TryParse(proxy, out IPAddress? address))
-                options.KnownProxies.Add(address);
-            else
-                Log.Warning("Invalid known proxy address: {Proxy}", proxy);
-        }
-        foreach (string network in section.GetSection("KnownNetworks")
-            .Get<string[]>() ?? [])
-        {
-            if (System.Net.IPNetwork.TryParse(network,
-                out System.Net.IPNetwork net))
-            {
-                options.KnownIPNetworks.Add(net);
-            }
-            else
-            {
-                Log.Warning("Invalid known network: {Network}", network);
-            }
-        }
-
-        Log.Information("Forwarded headers: trusted proxies={Proxies}, " +
-            "networks={Networks}, limit={Limit}",
-            string.Join(", ", options.KnownProxies),
-            string.Join(", ", options.KnownIPNetworks),
-            options.ForwardLimit);
-
-        return options;
-    }
+        IConfiguration config) =>
+        SecurityConfigurator.GetForwardedHeadersOptions(config);
 
     /// <summary>
     /// Adds the forwarded headers middleware configured from
-    /// <c>ForwardedHeaders</c> (see <see cref="GetForwardedHeadersOptions"/>).
+    /// <c>ForwardedHeaders</c> (see
+    /// <see cref="SecurityConfigurator.GetForwardedHeadersOptions"/>).
     /// Call this first in the pipeline, so that the client IP address and
     /// scheme are restored before anything else (e.g. the rate limiter,
     /// HTTPS redirection, or the OpenAPI servers URL) uses them.
+    /// This is already done by <see cref="UseSecurityPipeline"/>.
     /// </summary>
     /// <param name="app">The application builder.</param>
     /// <param name="config">The configuration.</param>
     public static void UseForwardedHeaders(IApplicationBuilder app,
         IConfiguration config)
     {
-        app.UseForwardedHeaders(GetForwardedHeadersOptions(config));
+        app.UseCadmusForwardedHeaders(config);
     }
     #endregion
 
@@ -455,6 +381,48 @@ public static class ServiceConfigurator
         IConfiguration config)
     {
         if (!IsRateLimiterDisabled(config)) app.UseRateLimiter();
+    }
+    #endregion
+
+    #region Security pipeline
+    /// <summary>
+    /// Adds the security middleware to the API pipeline, in this order:
+    /// <list type="number">
+    /// <item>forwarded headers (<c>ForwardedHeaders</c> section), so that
+    /// everything after it sees the client IP address and the original
+    /// scheme (https) rather than the reverse proxy ones;</item>
+    /// <item>security headers (<c>SecurityHeaders</c> section);</item>
+    /// <item>exception handler: the developer exception page in development,
+    /// else a generic 500 error not disclosing details;</item>
+    /// <item>HSTS and HTTPS redirection, when enabled in the <c>Server</c>
+    /// section;</item>
+    /// <item>CORS (<c>AllowedOrigins</c>);</item>
+    /// <item>authentication (JWT);</item>
+    /// <item>rate limiter (<c>RateLimit</c> section), after authentication,
+    /// so that authenticated users are limited by their user name rather
+    /// than by their IP address;</item>
+    /// <item>authorization.</item>
+    /// </list>
+    /// Call this right after building the application. The corresponding
+    /// services are added by <see cref="ConfigureServices"/>.
+    /// </summary>
+    /// <param name="app">The application.</param>
+    /// <param name="config">The configuration.</param>
+    /// <exception cref="ArgumentNullException">app or config</exception>
+    public static void UseSecurityPipeline(WebApplication app,
+        IConfiguration config)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(config);
+
+        app.UseCadmusForwardedHeaders(config);
+        app.UseSecurityHeaders(config);
+        app.UseCadmusExceptionHandler(app.Environment);
+        app.UseCadmusHttps(config, app.Environment);
+        app.UseCors(SecurityConfigurator.CorsPolicyName);
+        app.UseAuthentication();
+        UseRateLimiter(app, config);
+        app.UseAuthorization();
     }
     #endregion
 
@@ -735,6 +703,7 @@ public static class ServiceConfigurator
         ConfigureOptionsServices(services, config);
 
         // security
+        services.AddCadmusSecurity(config);
         ConfigureCorsServices(services, config);
         ConfigureRateLimiterService(services, config, hostEnvironment);
         ConfigureAuthServices(services, config);

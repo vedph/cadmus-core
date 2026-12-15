@@ -37,6 +37,7 @@
 
 	<ItemGroup Condition="'$(Configuration)'=='Debug'">
 		<ProjectReference Include="..\Cadmus.Api.Models\Cadmus.Api.Models.csproj" />
+		<ProjectReference Include="..\Cadmus.Api.Security\Cadmus.Api.Security.csproj" />
 		<ProjectReference Include="..\Cadmus.Api.Services\Cadmus.Api.Services.csproj" />
 		<ProjectReference Include="..\Cadmus.Core\Cadmus.Core.csproj" />
 		<ProjectReference Include="..\Cadmus.Index\Cadmus.Index.csproj" />
@@ -45,6 +46,7 @@
 	</ItemGroup>
 	<ItemGroup Condition="'$(Configuration)'=='Release'">
 		<PackageReference Include="Cadmus.Api.Models" />
+		<PackageReference Include="Cadmus.Api.Security" />
 		<PackageReference Include="Cadmus.Api.Services" />
 		<PackageReference Include="Cadmus.Core" />
 		<PackageReference Include="Cadmus.Index" />

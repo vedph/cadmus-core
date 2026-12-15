@@ -48,6 +48,7 @@ $projectOrder = @(
     "Cadmus.Index.Ef.PgSql\Cadmus.Index.Ef.PgSql.csproj",
     "Cadmus.Seed.General.Parts\Cadmus.Seed.General.Parts.csproj",
     "Cadmus.Seed.Philology.Parts\Cadmus.Seed.Philology.Parts.csproj",
+    "Cadmus.Api.Security\Cadmus.Api.Security.csproj",
     "Cadmus.Api.Services\Cadmus.Api.Services.csproj",
     "Cadmus.Api.Config\Cadmus.Api.Config.csproj",
     "Cadmus.Api.Controllers.Export\Cadmus.Api.Controllers.Export.csproj",

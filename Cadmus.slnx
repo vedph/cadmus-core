@@ -18,6 +18,8 @@
   <Project Path="Cadmus.Api.Controllers.Import/Cadmus.Api.Controllers.Import.csproj" />
   <Project Path="Cadmus.Api.Controllers/Cadmus.Api.Controllers.csproj" />
   <Project Path="Cadmus.Api.Models/Cadmus.Api.Models.csproj" />
+  <Project Path="Cadmus.Api.Security.Test/Cadmus.Api.Security.Test.csproj" />
+  <Project Path="Cadmus.Api.Security/Cadmus.Api.Security.csproj" />
   <Project Path="Cadmus.Api.Services/Cadmus.Api.Services.csproj" />
   <Project Path="Cadmus.Api/Cadmus.Api.csproj" />
   <Project Path="Cadmus.Bricks.Api/Cadmus.Bricks.Api.csproj" />
