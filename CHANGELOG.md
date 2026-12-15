@@ -14,6 +14,7 @@
   - 🐛 `ProxyController` (`api/proxy`) was an anonymous open proxy, which could be used to reach internal services (SSRF, e.g. databases in the Docker network or cloud metadata endpoints), forwarded all client headers (including the user's JWT) to third parties, copied the target response headers (like `Set-Cookie`), and could serve arbitrary HTML from the API origin. It now requires authentication, and uses `SafeProxyService`, which accepts only `http`/`https` URIs, refuses private, loopback and link-local destinations (checked on the connected address, also when following redirects), optionally restricts targets to `Proxy:AllowedHosts`, forwards only `Accept-Language` (configurable, never credentials), returns only data content types, and limits time and size. The `Cadmus.Bricks.Api` proxy uses the same service, but remains anonymous as this is a public API.
   - 🐛 `ServiceConfigurator.DumpEnvironmentVars` logged secrets (JWT key, passwords, connection strings) in clear text: they are now masked.
   - updated packages.
+  - NuGet trusted publishing.
 
 ## 18.1.2
 

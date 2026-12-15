@@ -1,0 +1,38 @@
+# Projects to publish, one path per line, relative to the repository root.
+# List dependencies first: each project comes after those it depends on.
+# Only the projects listed here are ever packed. Lines with # are comments.
+
+Cadmus.Core/Cadmus.Core.csproj
+Cadmus.Seed/Cadmus.Seed.csproj
+Cadmus.Cli.Core/Cadmus.Cli.Core.csproj
+Cadmus.Mat.Bricks/Cadmus.Mat.Bricks.csproj
+Cadmus.Refs.Bricks/Cadmus.Refs.Bricks.csproj
+Cadmus.General.Parts/Cadmus.General.Parts.csproj
+Cadmus.Mongo/Cadmus.Mongo.csproj
+Cadmus.Philology.Tools/Cadmus.Philology.Tools.csproj
+Cadmus.Philology.Parts/Cadmus.Philology.Parts.csproj
+Proteus.Rendering/Proteus.Rendering.csproj
+Cadmus.Export/Cadmus.Export.csproj
+Cadmus.Export.Json/Cadmus.Export.Json.csproj
+Cadmus.Export.ML/Cadmus.Export.ML.csproj
+Cadmus.Export.Rdf/Cadmus.Export.Rdf.csproj
+Cadmus.Graph/Cadmus.Graph.csproj
+Cadmus.Graph.Ef/Cadmus.Graph.Ef.csproj
+Cadmus.Graph.Ef.PgSql/Cadmus.Graph.Ef.PgSql.csproj
+Cadmus.Graph.Extras/Cadmus.Graph.Extras.csproj
+Cadmus.Import/Cadmus.Import.csproj
+Cadmus.Import.Proteus/Cadmus.Import.Proteus.csproj
+Cadmus.Import.Excel/Cadmus.Import.Excel.csproj
+Cadmus.Index/Cadmus.Index.csproj
+Cadmus.Index.PgSql/Cadmus.Index.PgSql.csproj
+Cadmus.Index.Ef.PgSql/Cadmus.Index.Ef.PgSql.csproj
+Cadmus.Seed.General.Parts/Cadmus.Seed.General.Parts.csproj
+Cadmus.Seed.Philology.Parts/Cadmus.Seed.Philology.Parts.csproj
+Cadmus.Api.Security/Cadmus.Api.Security.csproj
+Cadmus.Api.Services/Cadmus.Api.Services.csproj
+Cadmus.Api.Config/Cadmus.Api.Config.csproj
+Cadmus.Api.Controllers.Export/Cadmus.Api.Controllers.Export.csproj
+Cadmus.Api.Models/Cadmus.Api.Models.csproj
+Cadmus.Api.Controllers.Import/Cadmus.Api.Controllers.Import.csproj
+Cadmus.Api.Controllers/Cadmus.Api.Controllers.csproj
+Cadmus.Codicology.Mapping/Cadmus.Codicology.Mapping.csproj
