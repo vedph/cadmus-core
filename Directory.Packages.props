@@ -120,8 +120,8 @@
     <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.101" />
     <PackageVersion Include="Mol.Api.Controllers" Version="2.0.1" />
     <PackageVersion Include="Mol.PgSql" Version="2.0.1" />
-    <PackageVersion Include="MongoDB.Bson" Version="3.14.1" />
-    <PackageVersion Include="MongoDB.Driver" Version="3.14.1" />
+    <PackageVersion Include="MongoDB.Bson" Version="3.14.2" />
+    <PackageVersion Include="MongoDB.Driver" Version="3.14.2" />
     <PackageVersion Include="Mufi.Api.Controllers" Version="4.0.0" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="Npgsql" Version="11.0.0" />
@@ -131,7 +131,7 @@
     <PackageVersion Include="Proteus.Core" Version="16.0.3" />
     <PackageVersion Include="Proteus.Entries" Version="16.0.3" />
     <PackageVersion Include="Proteus.Text.Xml" Version="16.0.3" />
-    <PackageVersion Include="Scalar.AspNetCore" Version="3.5.1" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="3.5.2" />
     <PackageVersion Include="Serilog" Version="4.4.2" />
     <PackageVersion Include="Serilog.AspNetCore" Version="11.0.1" />
     <PackageVersion Include="Serilog.Exceptions" Version="8.4.0" />
