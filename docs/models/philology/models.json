@@ -1,6 +1,28 @@
 {
   "fragments": {
-    "fr.it.vedph.apparatus": {},
-    "fr.it.vedph.orthography": {}
+    "fr.it.vedph.apparatus": {
+      "thesauriIds": [
+        "apparatus-tags",
+        "apparatus-witnesses",
+        "apparatus-authors",
+        "apparatus-author-tags",
+        "author-works"
+      ]
+    },
+    "fr.it.vedph.orthography": {
+      "thesauriIds": [
+        "orthography-languages",
+        "orthography-tags",
+        "orthography-op-tags"
+      ]
+    },
+    "fr.it.vedph.quotations": {
+      "thesauriIds": [
+        "quotation-works",
+        "quotation-tags"
+      ]
+    },
+    "fr.it.vedph.witnesses": {},
+    "fr.it.vepdh.metrics": {}
   }
 }

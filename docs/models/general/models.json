@@ -2,7 +2,8 @@
   "parts": {
     "it.vedph.asserted-historical-dates": {
       "thesauriIds": [
-        "asserted-historical-date-tags",
+        "asserted-historical-dates-tags",
+        "assertion-tags",
         "doc-reference-types",
         "doc-reference-tags"
       ]
@@ -16,12 +17,14 @@
       ]
     },
     "it.vedph.categories": {
-      "thesauriIds": ["categories"]
+      "thesauriIds": [
+        "categories"
+      ]
     },
     "it.vedph.chronotopes": {
       "thesauriIds": [
-        "chronotope-tags",
-        "assertion-tags",
+        "chronotope-place-tags",
+        "chronotope-assertion-tags",
         "doc-reference-types",
         "doc-reference-tags"
       ]
@@ -29,9 +32,11 @@
     "it.vedph.comment": {
       "thesauriIds": [
         "comment-tags",
+        "doc-reference-types",
+        "doc-reference-tags",
         "comment-id-scopes",
-        "asserted-id-features",
         "comment-id-tags",
+        "asserted-id-features",
         "assertion-tags",
         "comment-categories",
         "comment-keyword-languages",
@@ -40,15 +45,31 @@
       ]
     },
     "it.vedph.decorated-counts": {
-      "thesauriIds": ["decorated-count-ids", "decorated-count-tags"]
+      "thesauriIds": [
+        "decorated-count-ids",
+        "decorated-count-tags"
+      ]
     },
     "it.vedph.district-location": {
-      "thesauriIds": ["district-name-languages", "district-name-piece-types"]
+      "thesauriIds": [
+        "district-name-lang-entries",
+        "district-name-piece-types"
+      ]
     },
     "it.vedph.doc-references": {
-      "thesauriIds": ["doc-reference-types", "doc-reference-tags"]
+      "thesauriIds": [
+        "doc-reference-types",
+        "doc-reference-tags"
+      ]
     },
-    "it.vedph.ext-bibliography": {},
+    "it.vedph.ext-bibliography": {
+      "thesauriIds": [
+        "ext-biblio-work-tags",
+        "ext-biblio-author-roles",
+        "ext-biblio-languages",
+        "ext-biblio-link-scopes"
+      ]
+    },
     "it.vedph.external-ids": {
       "thesauriIds": [
         "external-id-tags",
@@ -59,10 +80,16 @@
       ]
     },
     "it.vedph.flags": {
-      "thesauriIds": ["flags"]
+      "thesauriIds": [
+        "flags"
+      ]
     },
+    "it.vedph.hierarchy": {},
     "it.vedph.historical-date": {
-      "thesauriIds": ["doc-reference-types", "doc-reference-tags"]
+      "thesauriIds": [
+        "doc-reference-types",
+        "doc-reference-tags"
+      ]
     },
     "it.vedph.historical-events": {
       "thesauriIds": [
@@ -75,17 +102,26 @@
         "event-relations",
         "pin-link-scopes",
         "pin-link-tags",
-        "assertion-tags"
+        "asserted-id-features"
       ]
     },
     "it.vedph.index-keywords": {
-      "thesauriIds": ["languages", "keyword-indexes", "keyword-tags"]
+      "thesauriIds": [
+        "languages",
+        "keyword-indexes",
+        "keyword-tags"
+      ]
     },
     "it.vedph.keywords": {
-      "thesauriIds": ["languages"]
+      "thesauriIds": [
+        "languages"
+      ]
     },
     "it.vedph.metadata": {
-      "thesauriIds": ["metadata-names", "metadata-types"]
+      "thesauriIds": [
+        "metadata-types",
+        "metadata-names"
+      ]
     },
     "it.vedph.names": {
       "thesauriIds": [
@@ -98,8 +134,11 @@
       ]
     },
     "it.vedph.note": {
-      "thesauriIds": ["note-tags"]
+      "thesauriIds": [
+        "note-tags"
+      ]
     },
+    "it.vedph.numbering": {},
     "it.vedph.physical-measurements": {
       "thesauriIds": [
         "physical-size-set-names",
@@ -124,22 +163,27 @@
         "pin-link-docref-tags"
       ]
     },
+    "it.vedph.tiled-text": {},
     "it.vedph.tiled-text-layer": {
       "baseText": true
     },
+    "it.vedph.token-text": {},
     "it.vedph.token-text-layer": {
       "baseText": true
     }
   },
   "fragments": {
     "fr.it.vedph.chronology": {
-      "thesauriIds": ["chronology-tags"]
+      "thesauriIds": [
+        "chronology-tags"
+      ]
     },
     "fr.it.vedph.comment": {
       "thesauriIds": [
         "comment-tags",
+        "doc-reference-types",
+        "doc-reference-tags",
         "comment-id-scopes",
-        "asserted-id-features",
         "comment-id-tags",
         "assertion-tags",
         "comment-categories",

@@ -1,5 +1,7 @@
 # History
 
+- 2026-12-26: updated `docs`.
+
 ## 18.2.0
 
 - 2026-12-15: ⚠️ security hardening of the API. Derived APIs should replace their hand-written security pipeline in `Program.cs` with a call to `ServiceConfigurator.UseSecurityPipeline(app, config)` right after `builder.Build()`: see the deployment documentation.
