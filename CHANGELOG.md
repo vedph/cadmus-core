@@ -1,6 +1,9 @@
 # History
 
-- 2026-12-26: updated `docs`.
+## 18.2.1
+
+- 2026-12-27: updated packages.
+- 2026-12-26: updated `docs` and packages.
 
 ## 18.2.0
 
