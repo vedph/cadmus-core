@@ -45,6 +45,7 @@
   - new renderer `TxtLinearTextTreeRenderer` (`it.vedph.text-tree-renderer.txt-linear`), so that plain text can be exported without any custom code.
   - 🐛 ⚠️ `FSPlainTextItemComposer`: when grouping items, `TextTail` is now written at the end of each file, rather than only in the last one. Also, its placeholders refer to the last item of the file; before this, they were empty.
   - 🐛 `FSPlainTextItemComposer`: characters not allowed in file names are replaced in group IDs; a file is no more overwritten when its group is found again, or when two groups have the same file name; the composer can be used for more than one session.
+- 2027-01-01: 🐛 ⚠️ TEI apparatus (stand-off, embedded, parallel segmentation): an entry with a `Subrange` is exported with its full reading, i.e. the variant affects only its words, while the others are those of the base text. Before this, the variant seemed to replace the whole text. `ZeroVariantType` is added only when the full reading is empty.
 - 2027-01-01: 🐛 ⚠️ `SentenceSplitTextFilter`: sentences are now split also after the first "black" section (e.g. a parenthesis). Before this, most of the text after it, even in the next items, was not split. Also, a sentence ending right after such a section (e.g. `(b).`) is no longer joined to the next one.
 - 2027-01-01: 🐛 `FrDecoration` in `XsltJsonRenderer` now has effect also without JSON expressions.
 

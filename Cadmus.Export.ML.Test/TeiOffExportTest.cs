@@ -345,6 +345,95 @@ public sealed class TeiOffExportTest
         Assert.Equal(expected, app.Element(_tei + "rdg")!.Value);
     }
 
+    [Theory]
+    // replacement
+    [InlineData("1", ApparatusEntryType.Replacement, "x", "x b c")]
+    [InlineData("2", ApparatusEntryType.Replacement, "x", "a x c")]
+    [InlineData("2-3", ApparatusEntryType.Replacement, "x", "a x")]
+    [InlineData(" 1 - 2 ", ApparatusEntryType.Replacement, "x", "x c")]
+    [InlineData("1-3", ApparatusEntryType.Replacement, "x", "x")]
+    [InlineData("2", ApparatusEntryType.Replacement, " x ", "a x c")]
+    // omission
+    [InlineData("1", ApparatusEntryType.Replacement, null, "b c")]
+    [InlineData("2", ApparatusEntryType.Replacement, "", "a c")]
+    [InlineData("3", ApparatusEntryType.Replacement, null, "a b")]
+    [InlineData("1-3", ApparatusEntryType.Replacement, null, "")]
+    // addition
+    [InlineData("1", ApparatusEntryType.AdditionBefore, "x", "x a b c")]
+    [InlineData("2", ApparatusEntryType.AdditionBefore, "x", "a x b c")]
+    [InlineData("2", ApparatusEntryType.AdditionAfter, "x", "a b x c")]
+    // no subrange, or not usable
+    [InlineData(null, ApparatusEntryType.Replacement, "x", "x")]
+    [InlineData("0", ApparatusEntryType.Replacement, "x", "x")]
+    [InlineData("4", ApparatusEntryType.Replacement, "x", "x")]
+    [InlineData("2-4", ApparatusEntryType.Replacement, "x", "x")]
+    [InlineData("3-2", ApparatusEntryType.Replacement, "x", "x")]
+    [InlineData("1-2-3", ApparatusEntryType.Replacement, "x", "x")]
+    [InlineData("first", ApparatusEntryType.Replacement, "x", "x")]
+    public void Apparatus_Subrange_FullReading(string? subrange,
+        ApparatusEntryType type, string? value, string expected)
+    {
+        // the same text, in a single line or in two
+        foreach (string text in new[] { "a b c d", "a b|c d" })
+        {
+            Item item = GetItem(text.Split('|'));
+            AddApparatus(item, text.Contains('|') ? "1.1-2.1" : "1.1-1.3",
+                new ApparatusEntry
+                {
+                    Type = type, Subrange = subrange, Value = value,
+                    Witnesses = [new AnnotatedValue { Value = "O" }]
+                });
+            TeiOffApparatusJsonRendererOptions options = new()
+            {
+                ZeroVariantType = "omissio"
+            };
+            TeiAppLinearTextTreeRenderer embedded = new();
+            embedded.Configure(options);
+
+            foreach (XElement app in new[]
+            {
+                GetApp(item, options),
+                GetEmbeddedApp(embedded.Render(GetTree(item),
+                    new CadmusRendererContext { Source = item })!),
+                GetEmbeddedApp(RenderParallel(item, new()
+                {
+                    ZeroVariantType = "omissio"
+                }))
+            })
+            {
+                XElement rdg = app.Element(_tei + "rdg")
+                    ?? app.Element("rdg")!;
+                Assert.Equal(expected, rdg.Value);
+                // only an empty reading is an omission
+                Assert.Equal(expected.Length == 0 ? "omissio" : null,
+                    rdg.Attribute("type")?.Value);
+            }
+        }
+    }
+
+    private static XElement GetEmbeddedApp(string xml) =>
+        XElement.Parse("<r>" + xml + "</r>").Descendants()
+            .Single(e => e.Name.LocalName == "app");
+
+    [Fact]
+    public void Apparatus_SubrangeSampleFromModel_FullReadings()
+    {
+        Item item = GetItem("de nominibus dubiis");
+        AddApparatus(item, "1.1-1.3",
+            new ApparatusEntry
+            {
+                Type = ApparatusEntryType.AdditionBefore,
+                Subrange = "1", Value = "incipit"
+            },
+            new ApparatusEntry { Value = "de dubiis nominibus" });
+
+        Assert.Equal("<p n=\"1\"><app n=\"1\">" +
+            "<lem>de nominibus dubiis</lem>" +
+            "<rdg n=\"1\">incipit de nominibus dubiis</rdg>" +
+            "<rdg n=\"2\">de dubiis nominibus</rdg></app></p>",
+            RenderEmbedded(item));
+    }
+
     [Fact]
     public void Apparatus_Addition_DefaultIsSpace()
     {

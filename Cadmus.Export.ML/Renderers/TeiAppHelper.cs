@@ -350,12 +350,15 @@ public class TeiAppHelper(XmlTextTreeRendererOptions options)
                 continue;
             }
 
+            string? reading = ApparatusReading.Get(entry, text,
+                AdditionSeparator);
+
             // if it has a variant render rdg, else render lem
             XElement lemOrRdg = new(NamespaceOptions.TEI +
                 (entryIndex == lemIndex ? "lem" : "rdg"),
                 entry.IsAccepted || entryIndex == lemIndex
                     ? lemma
-                    : ApparatusReading.Get(entry, text, AdditionSeparator));
+                    : reading);
 
             // add @type if tag
             if (!string.IsNullOrEmpty(entry.Tag))
@@ -363,7 +366,7 @@ public class TeiAppHelper(XmlTextTreeRendererOptions options)
 
             // add @type if zero variant
             if (zeroVarType != null && !entry.IsAccepted &&
-                string.IsNullOrEmpty(entry.Value))
+                string.IsNullOrEmpty(reading))
             {
                 string? type = lemOrRdg.Attribute("type")?.Value;
                 if (type != null)
