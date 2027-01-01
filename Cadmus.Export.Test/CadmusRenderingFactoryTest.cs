@@ -9,9 +9,11 @@ using Cadmus.Export.Renderers;
 using Cadmus.General.Parts;
 using Fusi.Tools;
 using Fusi.Tools.Configuration;
+using Fusi.Tools.Data;
 using Proteus.Core.Text;
 using Proteus.Rendering;
 using Proteus.Rendering.Filters;
+using Proteus.Rendering.Renderers;
 using Proteus.Text.Filters;
 using System;
 using System.Collections.Generic;
@@ -122,8 +124,6 @@ public sealed class CadmusRenderingFactoryTest
         typeof(BlockLinearTextTreeFilter))]
     [InlineData("it.vedph.text-tree-filter.merge-linear",
         typeof(MergeLinearTextTreeFilter))]
-    [InlineData("it.vedph.text-tree-filter.composite",
-        typeof(CompositeTextTreeFilter))]
     [InlineData("it.vedph.text-tree-filter.app-parallel",
         typeof(AppParallelTextTreeFilter))]
     public void GetTextTreeFilter_Default_Found(string id, Type type)
@@ -452,6 +452,180 @@ public sealed class CadmusRenderingFactoryTest
         Assert.Empty(composer.TextTreeFilters);
         Assert.Null(composer.TextTreeRenderer);
     }
+
+    #region Composite components
+    /// <summary>
+    /// Sample composite renderer, listing the output for each tree.
+    /// </summary>
+    [Tag("test.text-tree-renderer.composite")]
+    public sealed class MyCompositeRenderer : CompositeTextTreeRenderer<string>,
+        ICadmusTextTreeRenderer
+    {
+        public List<ITextFilter> Filters { get; } = [];
+
+        protected override string ComposeResult(TreeNode<ExportedSegment> tree,
+            IRendererContext context, string? result, string? target) =>
+            $"{target}[{result}]";
+    }
+
+    /// <summary>
+    /// Sample renderer, listing the text of each node.
+    /// </summary>
+    [Tag("test.text-tree-renderer.nodes")]
+    public sealed class MyNodesRenderer : CadmusTextTreeRenderer
+    {
+        protected override string DoCadmusRender(TreeNode<ExportedSegment> tree,
+            CadmusRendererContext context)
+        {
+            List<string> texts = [];
+            tree.Traverse(n =>
+            {
+                if (n.Data?.Text != null) texts.Add(n.Data.Text);
+                return true;
+            });
+            return string.Join("|", texts);
+        }
+    }
+
+    private static CadmusRenderingFactory GetCompositeFactory() =>
+        new StandardRenderingFactoryProvider().GetFactory("""
+        {
+          "TextFilters": [
+            { "Keys": "rep", "Id": "text-filter.str.replacer" }
+          ],
+          "TextTreeFilters": [
+            { "Keys": "block",
+              "Id": "it.vedph.text-tree-filter.block-linear" },
+            { "Keys": "off", "IsDisabled": true,
+              "Id": "it.vedph.text-tree-filter.block-linear" },
+            { "Keys": "ok", "Id": "it.vedph.text-tree-filter.composite",
+              "Options": { "InnerKey": "block" } },
+            { "Keys": "nested", "Id": "it.vedph.text-tree-filter.composite",
+              "Options": { "InnerKey": "ok" } },
+            { "Keys": "inner-off",
+              "Id": "it.vedph.text-tree-filter.composite",
+              "Options": { "InnerKey": "off" } },
+            { "Keys": "bare", "Id": "it.vedph.text-tree-filter.composite" },
+            { "Keys": "wrong", "Id": "it.vedph.text-tree-filter.composite",
+              "Options": { "InnerKey": "missing" } },
+            { "Keys": "many", "Id": "it.vedph.text-tree-filter.composite",
+              "Options": { "InnerKey": [ "block", "ok" ] } },
+            { "Keys": "self", "Id": "it.vedph.text-tree-filter.composite",
+              "Options": { "InnerKey": "self" } },
+            { "Keys": "loop1", "Id": "it.vedph.text-tree-filter.composite",
+              "Options": { "InnerKey": "loop2" } },
+            { "Keys": "loop2", "Id": "it.vedph.text-tree-filter.composite",
+              "Options": { "InnerKey": "loop1" } }
+          ],
+          "TextTreeRenderers": [
+            { "Keys": "nodes", "Id": "test.text-tree-renderer.nodes",
+              "Options": { "FilterKeys": [ "rep" ] } },
+            { "Keys": "ok", "Id": "test.text-tree-renderer.composite",
+              "Options": { "InnerKey": "nodes" } },
+            { "Keys": "bare", "Id": "test.text-tree-renderer.composite" },
+            { "Keys": "self", "Id": "test.text-tree-renderer.composite",
+              "Options": { "InnerKey": "self" } }
+          ],
+          "ItemComposers": [
+            { "Keys": "default", "Id": "it.vedph.item-composer.txt.fs",
+              "Options": { "TextTreeFilterKeys": [ "ok" ],
+                "TextTreeRendererKey": "ok" } }
+          ]
+        }
+        """, Assembly.GetExecutingAssembly());
+
+    /// <summary>
+    /// Gets a root with two trees, each with a text of two lines.
+    /// </summary>
+    private static TreeNode<ExportedSegment> GetMultiTree()
+    {
+        TreeNode<ExportedSegment> root = new();
+        foreach (string text in new[] { "a\nb", "c\nd" })
+        {
+            TreeNode<ExportedSegment> sub = new();
+            sub.AddChild(new TreeNode<ExportedSegment>(
+                new ExportedSegment { Text = text }));
+            root.AddChild(sub);
+        }
+        return root;
+    }
+
+    [Fact]
+    public void GetTextTreeFilter_Composite_InnerAppliedToEachTree()
+    {
+        CompositeTextTreeFilter filter = Assert.IsType<CompositeTextTreeFilter>(
+            GetCompositeFactory().GetTextTreeFilter("ok"));
+        Assert.IsType<BlockLinearTextTreeFilter>(filter.Component);
+
+        TreeNode<ExportedSegment> tree = filter.Apply(GetMultiTree());
+
+        Assert.Equal(2, tree.Children.Count);
+        Assert.Equal("a|b", new MyNodesRenderer().Render(tree.Children[0],
+            new CadmusRendererContext()));
+        Assert.Equal("c|d", new MyNodesRenderer().Render(tree.Children[1],
+            new CadmusRendererContext()));
+    }
+
+    [Fact]
+    public void GetTextTreeFilter_NestedComposite_Ok()
+    {
+        CompositeTextTreeFilter filter = Assert.IsType<CompositeTextTreeFilter>(
+            GetCompositeFactory().GetTextTreeFilter("nested"));
+        CompositeTextTreeFilter inner = Assert.IsType<CompositeTextTreeFilter>(
+            filter.Component);
+        Assert.IsType<BlockLinearTextTreeFilter>(inner.Component);
+    }
+
+    [Fact]
+    public void GetTextTreeFilter_CompositeWithDisabledInner_NoEffect()
+    {
+        CompositeTextTreeFilter filter = Assert.IsType<CompositeTextTreeFilter>(
+            GetCompositeFactory().GetTextTreeFilter("inner-off"));
+        Assert.Null(filter.Component);
+    }
+
+    [Theory]
+    [InlineData("bare", "InnerKey")]
+    [InlineData("many", "InnerKey")]
+    [InlineData("wrong", "missing")]
+    [InlineData("self", "self > self")]
+    [InlineData("loop1", "loop1 > loop2 > loop1")]
+    public void GetTextTreeFilter_InvalidComposite_Throws(string key,
+        string message)
+    {
+        ComponentFactoryException ex = Assert.Throws<ComponentFactoryException>(
+            () => GetCompositeFactory().GetTextTreeFilter(key));
+        Assert.Contains(message, ex.Message);
+    }
+
+    [Theory]
+    [InlineData("bare", "InnerKey")]
+    [InlineData("self", "self > self")]
+    public void GetTextTreeRenderer_InvalidComposite_Throws(string key,
+        string message)
+    {
+        ComponentFactoryException ex = Assert.Throws<ComponentFactoryException>(
+            () => GetCompositeFactory().GetTextTreeRenderer(key));
+        Assert.Contains(message, ex.Message);
+    }
+
+    [Fact]
+    public void GetComposer_Composites_Ok()
+    {
+        IItemComposer composer =
+            GetCompositeFactory().GetComposer("default")!;
+        TreeNode<ExportedSegment> tree =
+            Assert.Single(composer.TextTreeFilters).Apply(GetMultiTree());
+
+        MyCompositeRenderer renderer = Assert.IsType<MyCompositeRenderer>(
+            composer.TextTreeRenderer);
+        // the inner renderer has its own filters
+        Assert.Single(Assert.IsType<MyNodesRenderer>(
+            renderer.Component).Filters);
+        Assert.Equal("[a|b][c|d]", renderer.Render(tree,
+            new CadmusRendererContext()));
+    }
+    #endregion
 
     [Fact]
     public void GetItemIdCollector_UnknownId_Throws()

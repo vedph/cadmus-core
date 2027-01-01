@@ -33,7 +33,8 @@ namespace Cadmus.Export.Config;
 /// <description>List of text tree filters, each named with a key, and having
 /// its component ID and eventual options. The key is an arbitrary string,
 /// used in the scope of the configuration to reference each filter from
-/// other sections.</description>
+/// other sections. Composite filters have an <c>InnerKey</c> option with the
+/// key of the filter they wrap.</description>
 /// </item>
 /// <item>
 /// <term><c>TextFilters</c></term>
@@ -66,7 +67,8 @@ namespace Cadmus.Export.Config;
 /// <description>List of text tree renderers, each named with a key, and
 /// having its component ID and eventual options. The key is an arbitrary
 /// string, used in the scope of the configuration to reference each filter
-/// from other sections.</description>
+/// from other sections. Composite renderers have an <c>InnerKey</c> option
+/// with the key of the renderer they wrap.</description>
 /// </item>
 /// <item>
 /// <term><c>ItemComposers</c></term>
@@ -105,6 +107,12 @@ public class CadmusRenderingFactory(IHost host) : ComponentFactory(host)
     /// in POCO option objects (<c>ConnectionString</c>).
     /// </summary>
     public const string CONNECTION_STRING_NAME = "ConnectionString";
+
+    /// <summary>
+    /// The name of the option with the key of the inner component of a
+    /// composite component (<see cref="IHasCompositeComponent{T}"/>).
+    /// </summary>
+    public const string INNER_KEY_NAME = "InnerKey";
 
     /// <summary>
     /// The optional general connection string to supply to any component
@@ -324,6 +332,50 @@ public class CadmusRenderingFactory(IHost host) : ComponentFactory(host)
     }
 
     /// <summary>
+    /// Sets the inner component of the received component, when it is a
+    /// composite. The inner component can in turn be a composite.
+    /// </summary>
+    /// <typeparam name="T">The type of the inner component.</typeparam>
+    /// <param name="component">The component.</param>
+    /// <param name="entry">The component's entry.</param>
+    /// <param name="collectionPath">The path of the section with both the
+    /// component and its inner component.</param>
+    /// <param name="outerKeys">The keys used to get to this component,
+    /// including its own key.</param>
+    /// <param name="getInner">The function used to get the inner component
+    /// from its key and the keys used to get to it.</param>
+    /// <exception cref="ComponentFactoryException">inner component not
+    /// specified or not found, or including itself</exception>
+    private void SetInnerComponent<T>(object component,
+        ComponentFactoryConfigEntry entry, string collectionPath,
+        string[] outerKeys, Func<string, string[], T?> getInner)
+        where T : class
+    {
+        if (component is not IHasCompositeComponent<T> composite) return;
+
+        string[] keys = GetReferences(entry.OptionsPath, INNER_KEY_NAME,
+            collectionPath);
+        if (keys.Length != 1)
+        {
+            // a component might provide its own default
+            if (keys.Length == 0 && composite.Component != null) return;
+
+            throw new ComponentFactoryException(
+                $"Composite component \"{entry.Tag}\" with key " +
+                $"\"{outerKeys[^1]}\" in {collectionPath} requires a single " +
+                $"key in its option {INNER_KEY_NAME}");
+        }
+
+        if (outerKeys.Contains(keys[0]))
+        {
+            throw new ComponentFactoryException(
+                $"Circular reference in {collectionPath}: " +
+                string.Join(" > ", [.. outerKeys, keys[0]]));
+        }
+        composite.Component = getInner(keys[0], [.. outerKeys, keys[0]]);
+    }
+
+    /// <summary>
     /// Gets the keys of the layers selected by the options of a composer.
     /// </summary>
     /// <param name="optionsPath">The path to the options of the composer,
@@ -400,13 +452,20 @@ public class CadmusRenderingFactory(IHost host) : ComponentFactory(host)
     }
 
     /// <summary>
-    /// Gets the text tree renderer with the specified key.
+    /// Gets the text tree renderer with the specified key. A composite
+    /// renderer (<see cref="IHasCompositeComponent{T}"/> of
+    /// <see cref="ITextTreeRenderer{T}"/> of string) gets its inner renderer
+    /// from the key in its <c>Options:InnerKey</c> property.
     /// </summary>
     /// <param name="key">The key of the requested renderer.</param>
     /// <returns>Renderer or null if not found.</returns>
     /// <exception cref="ComponentFactoryException">component not found, or
     /// referenced by a key which is not defined</exception>
-    public ICadmusTextTreeRenderer? GetTextTreeRenderer(string key)
+    public ICadmusTextTreeRenderer? GetTextTreeRenderer(string key) =>
+        GetTextTreeRenderer(key, [key]);
+
+    private ICadmusTextTreeRenderer? GetTextTreeRenderer(string key,
+        string[] keys)
     {
         ComponentFactoryConfigEntry? entry =
             GetEntries("TextTreeRenderers", key).FirstOrDefault();
@@ -415,6 +474,9 @@ public class CadmusRenderingFactory(IHost host) : ComponentFactory(host)
         ICadmusTextTreeRenderer renderer =
             CreateComponent<ICadmusTextTreeRenderer>(
                 entry, "TextTreeRenderers", key);
+
+        SetInnerComponent<ITextTreeRenderer<string>>(renderer, entry,
+            "TextTreeRenderers", keys, GetTextTreeRenderer);
 
         // add filters if specified in Options:FilterKeys
         renderer.Filters.AddRange(GetTextFilters(GetReferences(
@@ -434,14 +496,33 @@ public class CadmusRenderingFactory(IHost host) : ComponentFactory(host)
         GetComponentByKey<ITextPartFlattener>("TextPartFlatteners", key);
 
     /// <summary>
-    /// Gets the text tree filter with the specified key.
+    /// Gets the text tree filter with the specified key. A composite filter
+    /// (<see cref="IHasCompositeComponent{T}"/> of
+    /// <see cref="ITextTreeFilter"/>) gets its inner filter from the key in
+    /// its <c>Options:InnerKey</c> property. If the inner filter is disabled,
+    /// the composite filter has no effect.
     /// </summary>
     /// <param name="key">The key.</param>
     /// <returns>Filter or null if not found.</returns>
     /// <exception cref="ComponentFactoryException">component not found, or
     /// referenced by a key which is not defined</exception>
     public ITextTreeFilter? GetTextTreeFilter(string key) =>
-        GetComponentByKey<ITextTreeFilter>("TextTreeFilters", key);
+        GetTextTreeFilter(key, [key]);
+
+    private ITextTreeFilter? GetTextTreeFilter(string key, string[] keys)
+    {
+        ComponentFactoryConfigEntry? entry = GetEntries("TextTreeFilters", key)
+            .Find(e => !e.IsDisabled);
+        if (entry == null) return null;
+
+        ITextTreeFilter filter = CreateComponent<ITextTreeFilter>(
+            entry, "TextTreeFilters", key);
+
+        SetInnerComponent<ITextTreeFilter>(filter, entry, "TextTreeFilters",
+            keys, GetTextTreeFilter);
+
+        return filter;
+    }
 
     /// <summary>
     /// Gets the text filters with the specified keys, in the order of these
