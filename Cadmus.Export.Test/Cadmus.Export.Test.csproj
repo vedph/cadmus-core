@@ -20,6 +20,9 @@
 		<EmbeddedResource Include="Assets\BasicDataset.csv" />
 		<EmbeddedResource Include="Assets\IncrementalDataset.csv" />
 		<EmbeddedResource Include="Assets\Preview.json" />
+		<EmbeddedResource Include="..\Cadmus.Api\wwwroot\preview-profile.json"
+			Link="Assets\ApiPreviewProfile.json"
+			LogicalName="Cadmus.Export.Test.Assets.ApiPreviewProfile.json" />
 		<EmbeddedResource Include="Assets\TokenTextPartWrap.xslt" />
 		<EmbeddedResource Include="Assets\TokenTextPart.xslt" />
 	</ItemGroup>
