@@ -1,6 +1,6 @@
 # History
 
-## Next
+## 19.0.0
 
 - 2027-01-01: rendering configuration (`CadmusRenderingFactory`):
   - 🐛 the components from `Proteus.Rendering` (e.g. the block linear filter, which splits lines), `Proteus.Text` (e.g. the replacer), and `Proteus.Text.Xml` are now always registered. Before this, they required a custom factory provider: without it, tree filters were silently skipped, so that lines were lost in the output. Existing custom providers still work.
