@@ -17,6 +17,19 @@ public static class ApparatusReading
     public const string DEFAULT_SEPARATOR = " ";
 
     /// <summary>
+    /// Determines whether the specified entry provides a reading. This is
+    /// true for all the entries except for those which are just a note.
+    /// </summary>
+    /// <param name="entry">The apparatus entry.</param>
+    /// <returns>True if the entry is a reading.</returns>
+    /// <exception cref="ArgumentNullException">entry</exception>
+    public static bool IsReading(ApparatusEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return entry.IsAccepted || entry.Type != ApparatusEntryType.Note;
+    }
+
+    /// <summary>
     /// Gets the full reading of the specified entry. For an addition before
     /// or after the text, this includes the text itself; else it is just the
     /// value of the entry. When the entry has a subrange, only its tokens are
@@ -55,7 +68,7 @@ public static class ApparatusReading
     /// <param name="end">The end index (exclusive) of the portion.</param>
     /// <returns>False if there is no subrange, or it is not valid, or it
     /// does not fit the text.</returns>
-    private static bool TryGetSubrange(string? subrange, string text,
+    internal static bool TryGetSubrange(string? subrange, string text,
         out int start, out int end)
     {
         start = end = 0;

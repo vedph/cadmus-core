@@ -134,8 +134,7 @@ public class TeiAppHelper(XmlTextTreeRendererOptions options)
     /// <exception cref="ArgumentNullException">entry</exception>
     public static bool IsReading(ApparatusEntry entry)
     {
-        ArgumentNullException.ThrowIfNull(entry);
-        return entry.IsAccepted || entry.Type != ApparatusEntryType.Note;
+        return ApparatusReading.IsReading(entry);
     }
 
     private static string? Resolve(string? id,
@@ -194,13 +193,14 @@ public class TeiAppHelper(XmlTextTreeRendererOptions options)
     }
 
     private void AddWitOrResp(string sourceId, ApparatusEntry entry,
+        IReadOnlyCollection<string> witnesses, bool hasAuthors,
         XElement lemOrRdg)
     {
         List<string> wit = [];
         foreach (AnnotatedValue av in entry.Witnesses)
         {
             string? id = Resolve(av.Value, WitReplacements);
-            if (string.IsNullOrEmpty(id)) continue;
+            if (string.IsNullOrEmpty(id) || !witnesses.Contains(id)) continue;
 
             if (!wit.Contains(id)) wit.Add(id);
             if (!string.IsNullOrEmpty(av.Note))
@@ -208,7 +208,7 @@ public class TeiAppHelper(XmlTextTreeRendererOptions options)
         }
 
         List<string> resp = [];
-        foreach (LocAnnotatedValue lav in entry.Authors)
+        foreach (LocAnnotatedValue lav in hasAuthors ? entry.Authors : [])
         {
             string? id = Resolve(lav.Value, AuthReplacements);
             if (string.IsNullOrEmpty(id)) continue;
@@ -335,13 +335,25 @@ public class TeiAppHelper(XmlTextTreeRendererOptions options)
 
         // only one entry is lem, and comes before the others
         int lemIndex = FindLemmaIndex(fragment, text);
-        IEnumerable<int> indexes = Enumerable.Range(0, fragment.Entries.Count);
-        if (lemIndex > 0) indexes = indexes.OrderBy(i => i != lemIndex);
-
-        // for each entry
-        foreach (int entryIndex in indexes)
+        ApparatusVariantBuilder builder = new()
         {
+            AdditionSeparator = AdditionSeparator,
+            WitnessResolver = id => Resolve(id, WitReplacements)
+        };
+        IEnumerable<ApparatusVariant> variants =
+            builder.Build(fragment, text, lemIndex);
+        if (lemIndex > 0)
+        {
+            variants = variants.OrderBy(
+                v => v.IsCombined || v.EntryIndexes[0] != lemIndex);
+        }
+
+        // for each variant, got from one or more entries
+        foreach (ApparatusVariant variant in variants)
+        {
+            int entryIndex = variant.EntryIndexes[0];
             ApparatusEntry entry = fragment.Entries[entryIndex];
+            bool isLemma = !variant.IsCombined && entryIndex == lemIndex;
 
             // a note is not a reading
             if (!IsReading(entry))
@@ -350,15 +362,12 @@ public class TeiAppHelper(XmlTextTreeRendererOptions options)
                 continue;
             }
 
-            string? reading = ApparatusReading.Get(entry, text,
-                AdditionSeparator);
-
             // if it has a variant render rdg, else render lem
             XElement lemOrRdg = new(NamespaceOptions.TEI +
-                (entryIndex == lemIndex ? "lem" : "rdg"),
-                entry.IsAccepted || entryIndex == lemIndex
+                (isLemma ? "lem" : "rdg"),
+                isLemma || (!variant.IsCombined && entry.IsAccepted)
                     ? lemma
-                    : reading);
+                    : variant.Text);
 
             // add @type if tag
             if (!string.IsNullOrEmpty(entry.Tag))
@@ -366,7 +375,7 @@ public class TeiAppHelper(XmlTextTreeRendererOptions options)
 
             // add @type if zero variant
             if (zeroVarType != null && !entry.IsAccepted &&
-                string.IsNullOrEmpty(reading))
+                string.IsNullOrEmpty(variant.Text))
             {
                 string? type = lemOrRdg.Attribute("type")?.Value;
                 if (type != null)
@@ -375,9 +384,12 @@ public class TeiAppHelper(XmlTextTreeRendererOptions options)
                     lemOrRdg.SetAttributeValue("type", zeroVarType);
             }
 
-            // rdg or lem @n="ENTRY_INDEX+1"
+            // rdg or lem @n="ENTRY_INDEX+1", one for each entry
             if (!NoNAttribute)
-                lemOrRdg.SetAttributeValue("n", entryIndex + 1);
+            {
+                lemOrRdg.SetAttributeValue("n", string.Join(" ",
+                    variant.EntryIndexes.Select(i => i + 1)));
+            }
             app.Add(lemOrRdg);
 
             // rdg or lem @type="TAG"
@@ -385,15 +397,18 @@ public class TeiAppHelper(XmlTextTreeRendererOptions options)
                 lemOrRdg.SetAttributeValue("type", entry.Tag);
 
             // rdg or lem/note
-            if (!string.IsNullOrEmpty(entry.Note))
+            foreach (string note in variant.EntryIndexes
+                .Select(i => fragment.Entries[i].Note)
+                .Where(n => !string.IsNullOrEmpty(n)).Distinct()!)
             {
                 lemOrRdg.Add(new XElement(NamespaceOptions.TEI + "note",
-                    entry.Note));
+                    note));
             }
 
             // rdg or lem/@wit or @resp
-            AddWitOrResp($"{partId}/{frIndex}.{entryIndex}", entry,
-                lemOrRdg);
+            AddWitOrResp($"{partId}/{frIndex}." +
+                string.Join("+", variant.EntryIndexes), entry,
+                variant.Witnesses, !variant.IsCombined, lemOrRdg);
         }
 
         return app;

@@ -435,6 +435,49 @@ public sealed class TeiOffExportTest
     }
 
     [Fact]
+    public void Apparatus_WitnessWithMoreSubranges_Combined()
+    {
+        Item item = GetItem("de nominibus dubiis");
+        AddApparatus(item, "1.1-1.3",
+            new ApparatusEntry
+            {
+                Subrange = "1", Value = "a", Note = "n1",
+                Witnesses =
+                [
+                    new AnnotatedValue { Value = "A", Note = "mg" },
+                    new AnnotatedValue { Value = "B" }
+                ]
+            },
+            new ApparatusEntry
+            {
+                Subrange = "3", Value = "dubii", Note = "n2",
+                Witnesses =
+                [
+                    new AnnotatedValue { Value = "A", Note = "mg" },
+                    new AnnotatedValue { Value = "C" }
+                ]
+            });
+        const string rdgs = "<rdg n=\"1\" wit=\"#B\">a nominibus dubiis" +
+            "<note>n1</note></rdg>" +
+            "<rdg n=\"1 2\" xml:id=\"rdg1\" wit=\"#A\">a nominibus dubii" +
+            "<note>n1</note><note>n2</note></rdg>" +
+            "<witDetail target=\"#rdg1\" wit=\"#A\">mg</witDetail>" +
+            "<rdg n=\"2\" wit=\"#C\">de nominibus dubii<note>n2</note></rdg>" +
+            "</app>";
+
+        string expected = "<p n=\"1\"><app n=\"1\">" +
+            "<lem>de nominibus dubiis</lem>" + rdgs + "</p>";
+        Assert.Equal(expected, RenderEmbedded(item));
+        Assert.Equal(expected, RenderParallel(item, new()
+        {
+            NoItemSource = true
+        }).Replace(" xmlns=\"http://www.tei-c.org/ns/1.0\"", ""));
+        Assert.EndsWith(rdgs, GetApp(item).ToString(
+            SaveOptions.DisableFormatting)
+            .Replace(" xmlns=\"http://www.tei-c.org/ns/1.0\"", ""));
+    }
+
+    [Fact]
     public void Apparatus_Addition_DefaultIsSpace()
     {
         Item item = GetCatullus();
