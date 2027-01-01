@@ -1,6 +1,7 @@
 ﻿using Fusi.Microsoft.Extensions.Configuration.InMemoryJson;
 using Fusi.Tools.Configuration;
 using Microsoft.Extensions.Hosting;
+using System;
 using System.Reflection;
 
 namespace Cadmus.Export.Config;
@@ -30,9 +31,12 @@ public sealed class StandardRenderingFactoryProvider : ICadmusRenderingFactoryPr
     /// <param name="additionalAssemblies">The optional additional assemblies
     /// to load components from.</param>
     /// <returns>Factory.</returns>
+    /// <exception cref="ArgumentNullException">profile</exception>
     public CadmusRenderingFactory GetFactory(string profile,
         params Assembly[] additionalAssemblies)
     {
+        ArgumentNullException.ThrowIfNull(profile);
+
         return new CadmusRenderingFactory(GetHost(profile, additionalAssemblies));
     }
 }

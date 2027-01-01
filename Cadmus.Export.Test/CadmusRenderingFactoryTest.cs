@@ -134,6 +134,13 @@ public sealed class CadmusRenderingFactoryTest
     }
 
     [Fact]
+    public void GetFactory_NullProfile_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => new StandardRenderingFactoryProvider().GetFactory(null!));
+    }
+
+    [Fact]
     public void ConfigureServices_AssemblyAddedTwice_RegisteredOnce()
     {
         // existing custom providers explicitly add these assemblies

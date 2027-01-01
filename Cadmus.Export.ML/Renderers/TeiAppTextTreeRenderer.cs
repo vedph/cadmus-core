@@ -170,7 +170,7 @@ public abstract class TeiAppTextTreeRenderer : CadmusTextTreeRenderer
         // get the block name
         string blockType = "default";
         if (context.Data.TryGetValue(
-            XmlTextTreeRendererOptions.CONTEXT_BLOCK_TYPE_KEY,
+            Proteus.Rendering.XmlTextTreeRendererOptions.CONTEXT_BLOCK_TYPE_KEY,
             out object? value))
         {
             blockType = value as string ?? "default";

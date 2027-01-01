@@ -126,7 +126,7 @@ public sealed class TeiOffApparatusJsonRenderer : MLJsonRenderer,
 /// <summary>
 /// Options for <see cref="TeiOffApparatusJsonRenderer"/>. These are the same
 /// of the linear apparatus renderer, except for the default value of
-/// <see cref="XmlTextTreeRendererOptions.RootElement"/>, which here is
+/// <see cref="Proteus.Rendering.XmlTextTreeRendererOptions.RootElement"/>, which here is
 /// <c>tei:listApp</c>.
 /// </summary>
 public class TeiOffApparatusJsonRendererOptions :

@@ -24,9 +24,10 @@ namespace Cadmus.Export.ML.Renderers;
 /// </remarks>
 /// <param name="options">The options.</param>
 /// <exception cref="ArgumentNullException">options</exception>
-public class TeiAppHelper(XmlTextTreeRendererOptions options)
+public class TeiAppHelper(
+    Proteus.Rendering.XmlTextTreeRendererOptions options)
 {
-    private readonly XmlTextTreeRendererOptions _options =
+    private readonly Proteus.Rendering.XmlTextTreeRendererOptions _options =
         options ?? throw new ArgumentNullException(nameof(options));
 
     private CadmusRendererContext? _context;

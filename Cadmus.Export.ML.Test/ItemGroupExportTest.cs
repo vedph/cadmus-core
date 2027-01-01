@@ -13,7 +13,7 @@ using System.Linq;
 using Xunit;
 
 using XmlTextTreeRendererOptions =
-    Cadmus.Export.ML.Renderers.XmlTextTreeRendererOptions;
+    Proteus.Rendering.XmlTextTreeRendererOptions;
 
 namespace Cadmus.Export.ML.Test;
 

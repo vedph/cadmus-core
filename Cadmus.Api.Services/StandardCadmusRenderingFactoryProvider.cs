@@ -1,26 +1,19 @@
 ﻿using Cadmus.Export.Config;
-using Fusi.Microsoft.Extensions.Configuration.InMemoryJson;
-using Microsoft.Extensions.Hosting;
 using System;
 using System.Reflection;
 
 namespace Cadmus.Api.Services;
 
 /// <summary>
-/// Standard Cadmus preview factory provider.
+/// Standard Cadmus preview factory provider. This is equal to
+/// <see cref="StandardRenderingFactoryProvider"/>, and is kept only for
+/// compatibility.
 /// </summary>
+[Obsolete("Use Cadmus.Export.Config.StandardRenderingFactoryProvider")]
 public sealed class StandardCadmusRenderingFactoryProvider :
     ICadmusRenderingFactoryProvider
 {
-    private static IHost GetHost(string config, Assembly[] assemblies)
-    {
-        return new HostBuilder()
-            .ConfigureServices((hostContext, services) =>
-                CadmusRenderingFactory.ConfigureServices(services, assemblies))
-            // extension method from Fusi library
-            .AddInMemoryJson(config)
-            .Build();
-    }
+    private readonly StandardRenderingFactoryProvider _provider = new();
 
     /// <summary>
     /// Gets the factory.
@@ -31,10 +24,6 @@ public sealed class StandardCadmusRenderingFactoryProvider :
     /// <returns>Factory.</returns>
     /// <exception cref="ArgumentNullException">profile</exception>
     public CadmusRenderingFactory GetFactory(string profile,
-        params Assembly[] additionalAssemblies)
-    {
-        ArgumentNullException.ThrowIfNull(profile);
-
-        return new CadmusRenderingFactory(GetHost(profile, additionalAssemblies));
-    }
+        params Assembly[] additionalAssemblies) =>
+        _provider.GetFactory(profile, additionalAssemblies);
 }

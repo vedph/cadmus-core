@@ -457,7 +457,7 @@ public static class ServiceConfigurator
         // get dependencies
         ICadmusRepository repository =
                 provider.GetService<IRepositoryProvider>()!.CreateRepository();
-        StandardCadmusRenderingFactoryProvider factoryProvider = new();
+        StandardRenderingFactoryProvider factoryProvider = new();
 
         // nope if disabled
         if (!config.GetSection("Preview").GetSection("IsEnabled").Get<bool>())

@@ -25,7 +25,7 @@ public sealed class TeiAppLinearTextTreeRenderer : TeiAppTextTreeRenderer,
 /// Options for <see cref="TeiAppLinearTextTreeRenderer"/>.
 /// </summary>
 /// <seealso cref="XmlTextFilterOptions" />
-public class AppLinearTextTreeRendererOptions : XmlTextTreeRendererOptions
+public class AppLinearTextTreeRendererOptions : Proteus.Rendering.XmlTextTreeRendererOptions
 {
     /// <summary>
     /// Gets or sets a value indicating whether to omit item source in the

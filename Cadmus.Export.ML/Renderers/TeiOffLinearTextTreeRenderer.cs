@@ -19,9 +19,9 @@ namespace Cadmus.Export.ML.Renderers;
 /// </summary>
 [Tag("it.vedph.text-tree-renderer.tei-off-linear")]
 public sealed class TeiOffLinearTextTreeRenderer : CadmusTextTreeRenderer,
-    IConfigurable<XmlTextTreeRendererOptions>
+    IConfigurable<Proteus.Rendering.XmlTextTreeRendererOptions>
 {
-    private XmlTextTreeRendererOptions _options;
+    private Proteus.Rendering.XmlTextTreeRendererOptions _options;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TeiOffLinearTextTreeRenderer"/>
@@ -29,16 +29,16 @@ public sealed class TeiOffLinearTextTreeRenderer : CadmusTextTreeRenderer,
     /// </summary>
     public TeiOffLinearTextTreeRenderer()
     {
-        _options = new XmlTextTreeRendererOptions();
+        _options = new Proteus.Rendering.XmlTextTreeRendererOptions();
     }
 
     /// <summary>
     /// Configures this renderer with the specified options.
     /// </summary>
     /// <param name="options">The options.</param>
-    public void Configure(XmlTextTreeRendererOptions options)
+    public void Configure(Proteus.Rendering.XmlTextTreeRendererOptions options)
     {
-        _options = options ?? new XmlTextTreeRendererOptions();
+        _options = options ?? new Proteus.Rendering.XmlTextTreeRendererOptions();
         GroupHeadTemplate = _options.GroupHeadTemplate;
         GroupTailTemplate = _options.GroupTailTemplate;
     }
@@ -62,7 +62,7 @@ public sealed class TeiOffLinearTextTreeRenderer : CadmusTextTreeRenderer,
         // get the block name
         string blockType = "default";
         if (context.Data.TryGetValue(
-            XmlTextTreeRendererOptions.CONTEXT_BLOCK_TYPE_KEY,
+            Proteus.Rendering.XmlTextTreeRendererOptions.CONTEXT_BLOCK_TYPE_KEY,
             out object? value))
         {
             blockType = value as string ?? "default";
