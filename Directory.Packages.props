@@ -65,17 +65,17 @@
     <PackageVersion Include="Proteus.Rendering.Test" Version="$(Version)" />
     <!-- External dependencies for all packages -->
     <PackageVersion Include="Bogus" Version="35.6.5" />
-    <PackageVersion Include="Cadmus.Codicology.Parts" Version="10.0.0" />
-    <PackageVersion Include="Cadmus.Epigraphy.Parts" Version="10.0.0" />
-    <PackageVersion Include="Cadmus.Img.Parts" Version="6.0.0" />
-    <PackageVersion Include="Cadmus.Seed.Img.Parts" Version="6.0.0" />
+    <PackageVersion Include="Cadmus.Codicology.Parts" Version="10.0.1" />
+    <PackageVersion Include="Cadmus.Epigraphy.Parts" Version="10.0.1" />
+    <PackageVersion Include="Cadmus.Img.Parts" Version="6.0.1" />
+    <PackageVersion Include="Cadmus.Seed.Img.Parts" Version="6.0.1" />
     <PackageVersion Include="Cadmus.Seed.TaxoStore.Parts" Version="3.1.1" />
     <PackageVersion Include="Cadmus.TaxoStore.Parts" Version="3.1.1" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <PackageVersion Include="CsvHelper" Version="34.1.0" />
     <PackageVersion Include="DiffMatchPatch" Version="6.0.1" />
     <PackageVersion Include="EFCore.NamingConventions" Version="11.0.0" />
-    <PackageVersion Include="Fluid.Core" Version="3.0.1" />
+    <PackageVersion Include="Fluid.Core" Version="3.0.2" />
     <PackageVersion Include="Fusi.Antiquity" Version="8.0.0" />
     <PackageVersion Include="Fusi.Api.Auth.Controllers" Version="8.0.2" />
     <PackageVersion Include="Fusi.Api.Auth.Models" Version="8.0.2" />
@@ -140,8 +140,8 @@
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
     <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
     <PackageVersion Include="Serilog.Sinks.Postgresql.Alternative" Version="4.4.0" />
-    <PackageVersion Include="Spectre.Console" Version="0.57.2" />
-    <PackageVersion Include="Spectre.Console.Cli" Version="0.57.2" />
+    <PackageVersion Include="Spectre.Console" Version="0.58.0" />
+    <PackageVersion Include="Spectre.Console.Cli" Version="0.58.0" />
     <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.26.0" />
     <PackageVersion Include="TaxoStore.Api.Controllers" Version="3.1.1" />
     <PackageVersion Include="TaxoStore.Cli.Core" Version="3.1.1" />
