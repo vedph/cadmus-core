@@ -49,7 +49,10 @@ public class AppLinearTextTreeRendererOptions : XmlTextTreeRendererOptions
     /// <summary>
     /// Gets or sets the value for the type attribute to add to <c>rdg</c>
     /// elements for zero-variants, i.e. variants with no text meaning an
-    /// omission. If null, no attribute will be added. The default is null.
+    /// omission. If the entry has a tag, this is then added as
+    /// <c>subtype</c>, while in any other case it is the <c>type</c>.
+    /// If null or empty, no attribute will be added for omissions.
+    /// The default is null.
     /// </summary>
     public string? ZeroVariantType { get; set; }
 

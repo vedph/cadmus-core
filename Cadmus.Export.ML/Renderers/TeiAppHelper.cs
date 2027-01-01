@@ -369,19 +369,15 @@ public class TeiAppHelper(XmlTextTreeRendererOptions options)
                     ? lemma
                     : variant.Text);
 
-            // add @type if tag
+            // add @type if zero variant or tag; if both, as @type is a single
+            // word, the tag is in @subtype
+            bool isTypedZero = !string.IsNullOrEmpty(zeroVarType) &&
+                !entry.IsAccepted && string.IsNullOrEmpty(variant.Text);
+            if (isTypedZero) lemOrRdg.SetAttributeValue("type", zeroVarType);
             if (!string.IsNullOrEmpty(entry.Tag))
-                lemOrRdg.SetAttributeValue("type", entry.Tag);
-
-            // add @type if zero variant
-            if (zeroVarType != null && !entry.IsAccepted &&
-                string.IsNullOrEmpty(variant.Text))
             {
-                string? type = lemOrRdg.Attribute("type")?.Value;
-                if (type != null)
-                    lemOrRdg.SetAttributeValue("type", type + " " + zeroVarType);
-                else
-                    lemOrRdg.SetAttributeValue("type", zeroVarType);
+                lemOrRdg.SetAttributeValue(isTypedZero ? "subtype" : "type",
+                    entry.Tag);
             }
 
             // rdg or lem @n="ENTRY_INDEX+1", one for each entry
@@ -391,10 +387,6 @@ public class TeiAppHelper(XmlTextTreeRendererOptions options)
                     variant.EntryIndexes.Select(i => i + 1)));
             }
             app.Add(lemOrRdg);
-
-            // rdg or lem @type="TAG"
-            if (!string.IsNullOrEmpty(entry.Tag))
-                lemOrRdg.SetAttributeValue("type", entry.Tag);
 
             // rdg or lem/note
             foreach (string note in variant.EntryIndexes

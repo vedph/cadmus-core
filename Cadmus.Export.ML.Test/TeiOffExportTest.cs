@@ -434,6 +434,46 @@ public sealed class TeiOffExportTest
             RenderEmbedded(item));
     }
 
+    [Theory]
+    [InlineData(null, null, "omissio", "omissio", null)]
+    [InlineData(null, "margin", "omissio", "omissio", "margin")]
+    [InlineData(null, "margin", null, "margin", null)]
+    [InlineData(null, "margin", "", "margin", null)]
+    [InlineData(null, null, "", null, null)]
+    [InlineData("x", "margin", "omissio", "margin", null)]
+    public void Apparatus_TagAndOmission_TypeAndSubtype(string? value,
+        string? tag, string? zeroType, string? type, string? subtype)
+    {
+        Item item = GetItem("a b c");
+        AddApparatus(item, "1.2", new ApparatusEntry
+        {
+            Value = value, Tag = tag
+        });
+        TeiOffApparatusJsonRendererOptions options = new()
+        {
+            ZeroVariantType = zeroType
+        };
+        TeiAppLinearTextTreeRenderer embedded = new();
+        embedded.Configure(options);
+
+        foreach (XElement app in new[]
+        {
+            GetApp(item, options),
+            GetEmbeddedApp(embedded.Render(GetTree(item),
+                new CadmusRendererContext { Source = item })!),
+            GetEmbeddedApp(RenderParallel(item, new()
+            {
+                ZeroVariantType = zeroType
+            }))
+        })
+        {
+            XElement rdg = app.Elements()
+                .Single(e => e.Name.LocalName == "rdg");
+            Assert.Equal(type, rdg.Attribute("type")?.Value);
+            Assert.Equal(subtype, rdg.Attribute("subtype")?.Value);
+        }
+    }
+
     [Fact]
     public void Apparatus_WitnessWithMoreSubranges_Combined()
     {
