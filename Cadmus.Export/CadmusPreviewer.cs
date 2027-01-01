@@ -338,6 +338,7 @@ public sealed class CadmusPreviewer
         // flatten them
         Tuple<string, IList<AnnotatedTextRange>> tr = flattener.Flatten(
             part, layerParts);
+        if (tr.Item1.Length == 0) return [];
 
         // merge ranges
         IList<AnnotatedTextRange> mergedRanges =

@@ -73,6 +73,50 @@ public sealed class FlagRendererContextSupplierTest
         Assert.Equal("four", context.Data["beta"]);
     }
 
+    [Theory]
+    [InlineData(0, "prose")]
+    [InlineData(1, "prose")]
+    [InlineData(8, "poetry")]
+    [InlineData(9, "poetry")]
+    public void Supply_OnAndOff_AnyFlags(int flags, string expected)
+    {
+        CadmusRendererContext context = new()
+        {
+            Source = new Item { Flags = flags }
+        };
+        context.Data["old"] = "x";
+        FlagRendererContextSupplier supplier = new();
+        supplier.Configure(new FlagRendererContextSupplierOptions
+        {
+            On = new Dictionary<string, string> { ["8"] = "block-type=poetry" },
+            Off = new Dictionary<string, string>
+            {
+                ["8"] = "block-type=prose",
+                ["h10"] = "old"
+            }
+        });
+
+        supplier.Supply(context);
+
+        Assert.Equal(expected, context.Data["block-type"]);
+        Assert.False(context.Data.ContainsKey("old"));
+    }
+
+    [Fact]
+    public void Supply_NoSource_Nothing()
+    {
+        CadmusRendererContext context = new();
+        FlagRendererContextSupplier supplier = new();
+        supplier.Configure(new FlagRendererContextSupplierOptions
+        {
+            Off = new Dictionary<string, string> { ["8"] = "a=b" }
+        });
+
+        supplier.Supply(context);
+
+        Assert.Empty(context.Data);
+    }
+
     [Fact]
     public void GetFlagRendererContext_Delta_RemovesEntry()
     {

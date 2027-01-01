@@ -23,9 +23,10 @@ namespace Proteus.Rendering.Filters;
 /// a new node with text past LF is added if this text is not empty, and this
 /// new right-half node becomes the child of the left-half node and the parent
 /// of what was the child of the original node.
-/// Any nodes containing only LF or multiple LF's will be removed, and their
-/// parents will be marked with the <see cref="ExportedSegment.F_EOL_TAIL"/>
-/// feature.
+/// Any nodes containing only a LF will be removed, and their parents will be
+/// marked with the <see cref="ExportedSegment.F_EOL_TAIL"/> feature.
+/// A blank line, even at the start of the text, becomes a node with an empty
+/// text and the same feature, so that there is always one line end per LF.
 /// So, after applying this filter, no node will ever include a LF in its text.
 /// </para>
 /// <para>Note that nodes split preserve their original ID and label (and
@@ -43,94 +44,19 @@ public sealed class BlockLinearTextTreeFilter : ITextTreeFilter
     /// </summary>
     public ILogger? Logger { get; set; }
 
-    /// <summary>
-    /// Splits a node at newline characters, handling all newlines in the text.
-    /// </summary>
-    /// <param name="node">The node to split.</param>
-    /// <param name="skipInitialNewline">True to skip an initial newline if
-    /// present.</param>
-    /// <returns>The head of the split chain.</returns>
-    private static TreeNode<ExportedSegment> SplitNode(
-           TreeNode<ExportedSegment> node,
-           bool skipInitialNewline = false)
+    private static TreeNode<ExportedSegment> CreatePart(
+        TreeNode<ExportedSegment> node, string text, bool isLineEnd)
     {
-        string? text = node.Data!.Text;
-        if (string.IsNullOrEmpty(text)) return node;
-
-        int startIndex = skipInitialNewline && text[0] == '\n' ? 1 : 0;
-        if (startIndex >= text.Length) return node;
-
-        // find the first newline (after the skipped one if applicable)
-        int i = text.IndexOf('\n', startIndex);
-
-        // if no newline found, return the node with appropriate text
-        if (i == -1)
-        {
-            if (startIndex == 0) return node;
-
-            // just skip the initial newline
-            TreeNode<ExportedSegment> result = new(node.Data.Clone())
-            {
-                Id = node.Id,
-                Label = node.Label,
-                IsExpanded = node.IsExpanded,
-            };
-            result.Data!.Text = text[startIndex..];
-            return result;
-        }
-
-        // create the first node with text up to the newline
-        TreeNode<ExportedSegment> head = new(node.Data.Clone())
+        TreeNode<ExportedSegment> part = new(node.Data!.Clone())
         {
             Id = node.Id,
             Label = node.Label,
             IsExpanded = node.IsExpanded,
         };
-        head.Data!.Text = startIndex == 0 ? text[..i] : text[startIndex..i];
-        head.Data.AddFeature(ExportedSegment.F_EOL_TAIL, "1", true);
-        TreeNode<ExportedSegment> current = head;
-
-        // process remaining text
-        int start = i + 1;
-        while (start < text.Length)
-        {
-            // skip consecutive newlines
-            while (start < text.Length && text[start] == '\n') start++;
-
-            // if we've reached the end after skipping newlines, we're done
-            if (start >= text.Length) break;
-
-            i = text.IndexOf('\n', start);
-
-            // create new node with the next segment
-            TreeNode<ExportedSegment> next = new(node.Data.Clone())
-            {
-                Id = node.Id,
-                Label = node.Label,
-                IsExpanded = node.IsExpanded,
-            };
-
-            if (i == -1)
-            {
-                // no more newlines, take rest of text
-                next.Data!.Text = text[start..];
-            }
-            else
-            {
-                // take text up to newline (excluded)
-                next.Data!.Text = text[start..i];
-                next.Data.AddFeature(ExportedSegment.F_EOL_TAIL, "1", true);
-            }
-
-            // link nodes
-            current.AddChild(next);
-            current = next;
-
-            if (i == -1) break;
-            start = i + 1;
-        }
-
-        return head;
+        part.Data!.Text = text;
+        if (isLineEnd)
+            part.Data.AddFeature(ExportedSegment.F_EOL_TAIL, "1", true);
+        return part;
     }
 
     /// <summary>
@@ -180,66 +106,57 @@ public sealed class BlockLinearTextTreeFilter : ITextTreeFilter
         TreeNode<ExportedSegment> root = tree.Clone(false, false);
         TreeNode<ExportedSegment> current = root;
 
+        // true if the current node was already ended by a LF. The feature
+        // is not enough to tell it, because when building the tree it is
+        // added to nodes whose LF is still to come in the next node
+        bool isEnded = false;
+
+        void Append(TreeNode<ExportedSegment> node)
+        {
+            current.AddChild(node);
+            current = node;
+        }
+
         tree.Traverse(node =>
         {
             if (node.Data?.Text == null || node == tree) return true;
 
-            // handle nodes with newlines
-            if (node.Data.Text.Contains('\n'))
+            // no LF: just copy the node
+            if (!node.Data.Text.Contains('\n'))
             {
-                // case 1: single newline only - mark parent and skip
-                if (node.Data.Text == "\n")
-                {
-                    current.Data ??= new ExportedSegment();
-                    current.Data.AddFeature(
-                        ExportedSegment.F_EOL_TAIL, "1", true);
-                    return true;
-                }
-
-                // case 2: text starts with newline - mark parent and handle
-                // content after newline
-                if (node.Data.Text.StartsWith('\n'))
-                {
-                    // mark parent (if it's root we need to create its payload)
-                    current.Data ??= new ExportedSegment();
-                    current.Data.AddFeature(ExportedSegment.F_EOL_TAIL, "1", true);
-
-                    if (node.Data.Text.Length > 1)
-                    {
-                        // process the text after the initial newline
-                        TreeNode<ExportedSegment> head = SplitNode(node, true);
-                        current.AddChild(head);
-
-                        // move to the last node in the chain
-                        current = head;
-                        while (current.Children.Count > 0)
-                            current = current.Children[0];
-                    }
-
-                    return true;
-                }
-
-                // case 3: regular case - newlines in the middle or at end
-                TreeNode<ExportedSegment> splitHead = SplitNode(node);
-                current.AddChild(splitHead);
-
-                // move to the last node in the chain
-                current = splitHead;
-                while (current.Children.Count > 0)
-                    current = current.Children[0];
-            }
-            // handle nodes without newlines
-            else
-            {
-                TreeNode<ExportedSegment> child = new()
+                Append(new TreeNode<ExportedSegment>
                 {
                     Id = node.Id,
                     Label = node.Label,
                     IsExpanded = node.IsExpanded,
                     Data = node.Data
-                };
-                current.AddChild(child);
-                current = child;
+                });
+                isEnded = false;
+                return true;
+            }
+
+            // each part except the last one is followed by a LF
+            string[] parts = node.Data.Text.Split('\n');
+            foreach (string part in parts[..^1])
+            {
+                // a LF without text ends the current node, unless this is
+                // the root or was already ended: then, it's a blank line
+                if (part.Length == 0 && !isEnded && current != root)
+                {
+                    current.Data!.AddFeature(
+                        ExportedSegment.F_EOL_TAIL, "1", true);
+                }
+                else
+                {
+                    Append(CreatePart(node, part, true));
+                }
+                isEnded = true;
+            }
+
+            if (parts[^1].Length > 0)
+            {
+                Append(CreatePart(node, parts[^1], false));
+                isEnded = false;
             }
             return true;
         });

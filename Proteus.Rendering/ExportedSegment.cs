@@ -200,7 +200,7 @@ public class ExportedSegment
 
     /// <summary>
     /// Merges the source segment into the target segment, or just copy the
-    /// source segment when the target is null.
+    /// source segment when the target is null. The source is never changed.
     /// </summary>
     /// <param name="source">The source segment or null.</param>
     /// <param name="target">The target segment or null.</param>
@@ -224,15 +224,23 @@ public class ExportedSegment
         // merge features
         if (source.Features != null)
         {
-            foreach (var f in source.Features)
-                target.AddFeature(f.Name, f.Value!);
+            target.Features ??= [];
+            foreach (StringPair f in source.Features)
+            {
+                // a feature can have no value
+                if (!target.Features.Any(
+                    t => t.Name == f.Name && t.Value == f.Value))
+                {
+                    target.Features.Add(new StringPair(f.Name, f.Value));
+                }
+            }
         }
 
         // merge tags
         if (source.Tags != null)
         {
             if (target.Tags == null)
-                target.Tags = source.Tags;
+                target.Tags = [.. source.Tags];
             else
                 target.Tags.UnionWith(source.Tags);
         }
@@ -241,7 +249,7 @@ public class ExportedSegment
         if (source.Payloads != null)
         {
             if (target.Payloads == null)
-                target.Payloads = source.Payloads;
+                target.Payloads = [.. source.Payloads];
             else
                 target.Payloads.AddRange(source.Payloads);
         }

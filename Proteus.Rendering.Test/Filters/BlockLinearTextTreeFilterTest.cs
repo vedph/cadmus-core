@@ -7,6 +7,71 @@ namespace Proteus.Rendering.Test.Filters;
 
 public sealed class BlockLinearTextTreeFilterTest
 {
+    // nodes are separated by |, line ends are represented by /
+    [Theory]
+    [InlineData("/", "/")]
+    [InlineData("/|/|/", "/|/|/")]
+    [InlineData("/|a", "/|a")]
+    [InlineData("/a", "/|a")]
+    [InlineData("//a", "/|/|a")]
+    [InlineData("/|a|/|b", "/|a/|b")]
+    [InlineData("a|/", "a/")]
+    [InlineData("a|/|/", "a/|/")]
+    [InlineData("a//b", "a/|/|b")]
+    [InlineData("a///b", "a/|/|/|b")]
+    [InlineData("a/|/b", "a/|/|b")]
+    [InlineData("a|//b", "a/|/|b")]
+    [InlineData("a//|b", "a/|/|b")]
+    [InlineData("a|/|/|b", "a/|/|b")]
+    [InlineData("a|b//", "a|b/|/")]
+    [InlineData("/|a|/|b|/|/|c|/", "/|a/|b/|/|c/")]
+    public void Apply_BlankLines_Kept(string nodes, string expected)
+    {
+        // as in real trees, mark the nodes whose next node starts with LF:
+        // the result must be the same with or without these marks
+        foreach (bool marked in new[] { false, true })
+        {
+            string[] texts = nodes.Replace('/', '\n').Split('|');
+            TreeNode<ExportedSegment> tree = TestHelper.GetLinearTree(texts);
+            if (marked)
+            {
+                TreeNode<ExportedSegment> node = tree;
+                while (node.HasChildren)
+                {
+                    TreeNode<ExportedSegment> next = node.FirstChild!;
+                    if (next.Data!.Text!.StartsWith('\n'))
+                    {
+                        node.Data?.AddFeature(
+                            ExportedSegment.F_EOL_TAIL, "\n");
+                    }
+                    node = next;
+                }
+            }
+            BlockLinearTextTreeFilter filter = new();
+
+            TreeNode<ExportedSegment> filtered = filter.Apply(tree);
+
+            Assert.Equal(expected, Dump(filtered));
+            // applying the filter again changes nothing
+            Assert.Equal(expected, Dump(filter.Apply(filtered)));
+        }
+    }
+
+    private static string Dump(TreeNode<ExportedSegment> tree)
+    {
+        List<string> nodes = [];
+        tree.Traverse(node =>
+        {
+            if (node.Data != null)
+            {
+                nodes.Add(node.Data.Text + (node.Data.HasFeature(
+                    ExportedSegment.F_EOL_TAIL) ? "/" : ""));
+            }
+            return true;
+        });
+        return string.Join("|", nodes);
+    }
+
     [Fact]
     public void Apply_NoLF_Unchanged()
     {
@@ -36,58 +101,6 @@ public sealed class BlockLinearTextTreeFilterTest
         {
             TestHelper.AssertSegmentsEqual(orSegments[i], filteredSegments[i]);
         }
-    }
-
-    [Fact]
-    public void Apply_LFOnly_MarksParentWithFeature()
-    {
-        // create a tree with a single node containing only LF
-        TreeNode<ExportedSegment> tree = TestHelper.GetLinearTree("\n");
-        BlockLinearTextTreeFilter filter = new();
-
-        TreeNode<ExportedSegment> filtered = filter.Apply(tree);
-
-        // the root should get the EOL_TAIL feature
-        Assert.NotNull(filtered.Data);
-        Assert.True(filtered.Data!.HasFeature(ExportedSegment.F_EOL_TAIL));
-        // LF node was removed
-        Assert.Empty(filtered.Children);
-    }
-
-    [Fact]
-    public void Apply_MultipleLFOnly_MarksParentWithFeature()
-    {
-        // create a tree with nodes containing only LFs
-        TreeNode<ExportedSegment> tree = TestHelper.GetLinearTree("\n", "\n", "\n");
-        BlockLinearTextTreeFilter filter = new();
-
-        TreeNode<ExportedSegment> filtered = filter.Apply(tree);
-
-        // the root should get the EOL_TAIL feature
-        Assert.NotNull(filtered.Data);
-        Assert.True(filtered.Data!.HasFeature(ExportedSegment.F_EOL_TAIL));
-        // all LF nodes were removed
-        Assert.Empty(filtered.Children);
-    }
-
-    [Fact]
-    public void Apply_LFAtStart_MarksParentAndHandlesRemainingText()
-    {
-        // create a tree with LF at start followed by text
-        TreeNode<ExportedSegment> tree = TestHelper.GetLinearTree("\n", "Hello");
-        BlockLinearTextTreeFilter filter = new();
-
-        TreeNode<ExportedSegment> filtered = filter.Apply(tree);
-
-        // root should be marked with EOL_TAIL feature
-        Assert.NotNull(filtered.Data);
-        Assert.True(filtered.Data!.HasFeature(ExportedSegment.F_EOL_TAIL));
-
-        // Hello segment should still be present
-        Assert.Single(filtered.Children);
-        Assert.Equal("Hello", filtered.FirstChild!.Data!.Text);
-        Assert.False(filtered.FirstChild!.Data!.HasFeature(
-            ExportedSegment.F_EOL_TAIL));
     }
 
     [Fact]
@@ -218,33 +231,6 @@ public sealed class BlockLinearTextTreeFilterTest
     }
 
     [Fact]
-    public void Apply_LFAtStartAndMiddle_HandlesBothCases()
-    {
-        // create a tree with LF at start and in middle
-        TreeNode<ExportedSegment> tree = TestHelper.GetLinearTree(
-            "\n", "Hello", "\n", "World");
-        BlockLinearTextTreeFilter filter = new();
-
-        TreeNode<ExportedSegment> filtered = filter.Apply(tree);
-
-        // root should have EOL_TAIL feature
-        Assert.NotNull(filtered.Data);
-        Assert.True(filtered.Data!.HasFeature(ExportedSegment.F_EOL_TAIL));
-
-        // first level: "Hello" with EOL_TAIL
-        Assert.Single(filtered.Children);
-        TreeNode<ExportedSegment> firstNode = filtered.FirstChild!;
-        Assert.Equal("Hello", firstNode.Data!.Text);
-        Assert.True(firstNode.Data!.HasFeature(ExportedSegment.F_EOL_TAIL));
-
-        // second level: "World" without EOL_TAIL
-        Assert.Single(firstNode.Children);
-        TreeNode<ExportedSegment> secondNode = firstNode.FirstChild!;
-        Assert.Equal("World", secondNode.Data!.Text);
-        Assert.False(secondNode.Data!.HasFeature(ExportedSegment.F_EOL_TAIL));
-    }
-
-    [Fact]
     public void Apply_LFAtEndAndMiddle_SplitsNodesCorrectly()
     {
         // create a tree with LF in middle and at end
@@ -284,54 +270,20 @@ public sealed class BlockLinearTextTreeFilterTest
         BlockLinearTextTreeFilter filter = new();
         TreeNode<ExportedSegment> filtered = filter.Apply(root);
 
-        // root should have EOL_TAIL feature
-        Assert.NotNull(filtered.Data);
-        Assert.True(filtered.Data!.HasFeature(ExportedSegment.F_EOL_TAIL));
-
-        // first level: "Middle" with EOL_TAIL
+        // first level: blank line with EOL_TAIL
         Assert.Single(filtered.Children);
-        TreeNode<ExportedSegment> firstNode = filtered.FirstChild!;
+        TreeNode<ExportedSegment> blank = filtered.FirstChild!;
+        Assert.Equal("", blank.Data!.Text);
+        Assert.True(blank.Data!.HasFeature(ExportedSegment.F_EOL_TAIL));
+
+        // second level: "Middle" with EOL_TAIL
+        Assert.Single(blank.Children);
+        TreeNode<ExportedSegment> firstNode = blank.FirstChild!;
         Assert.Equal("Middle", firstNode.Data!.Text);
         Assert.True(firstNode.Data!.HasFeature(ExportedSegment.F_EOL_TAIL));
 
         // no further children
         Assert.Empty(firstNode.Children);
-    }
-
-    [Fact]
-    public void Apply_ComplexLFScenario_HandlesAllLFs()
-    {
-        // create a tree with a complex combination of LFs
-        TreeNode<ExportedSegment> tree = TestHelper.GetLinearTree(
-            "\n", "First", "\n", "Second", "\n", "\n", "Third", "\n");
-        BlockLinearTextTreeFilter filter = new();
-
-        TreeNode<ExportedSegment> filtered = filter.Apply(tree);
-
-        // root should have EOL_TAIL feature
-        Assert.NotNull(filtered.Data);
-        Assert.True(filtered.Data!.HasFeature(ExportedSegment.F_EOL_TAIL));
-
-        // first level: "First" with EOL_TAIL
-        Assert.Single(filtered.Children);
-        TreeNode<ExportedSegment> first = filtered.FirstChild!;
-        Assert.Equal("First", first.Data!.Text);
-        Assert.True(first.Data!.HasFeature(ExportedSegment.F_EOL_TAIL));
-
-        // second level: "Second" with EOL_TAIL
-        Assert.Single(first.Children);
-        TreeNode<ExportedSegment> second = first.FirstChild!;
-        Assert.Equal("Second", second.Data!.Text);
-        Assert.True(second.Data!.HasFeature(ExportedSegment.F_EOL_TAIL));
-
-        // third level: "Third" with EOL_TAIL
-        Assert.Single(second.Children);
-        TreeNode<ExportedSegment> third = second.FirstChild!;
-        Assert.Equal("Third", third.Data!.Text);
-        Assert.True(third.Data!.HasFeature(ExportedSegment.F_EOL_TAIL));
-
-        // No fifth level (as the last LF is at the end)
-        Assert.Empty(third.Children);
     }
 
     [Fact]
@@ -369,33 +321,6 @@ public sealed class BlockLinearTextTreeFilterTest
         Assert.Equal("test", secondNode.Data.Type);
         Assert.Equal(42, secondNode.Data.SourceId);
         Assert.True(secondNode.Data.HasFeature("custom", "value"));
-    }
-
-    [Fact]
-    public void Apply_ConsecutiveLF_HandlesCorrectly()
-    {
-        // tree with consecutive LFs
-        TreeNode<ExportedSegment> root = new();
-        TreeNode<ExportedSegment> node = new(new ExportedSegment
-        {
-            Text = "Hello\n\n\nWorld!"
-        });
-        root.AddChild(node);
-
-        BlockLinearTextTreeFilter filter = new();
-        TreeNode<ExportedSegment> filtered = filter.Apply(root);
-
-        // first level: "Hello" with EOL_TAIL
-        Assert.Single(filtered.Children);
-        TreeNode<ExportedSegment> hello = filtered.FirstChild!;
-        Assert.Equal("Hello", hello.Data!.Text);
-        Assert.True(hello.Data!.HasFeature(ExportedSegment.F_EOL_TAIL));
-
-        // second level: "World!" without EOL_TAIL
-        Assert.Single(hello.Children);
-        TreeNode<ExportedSegment> world = hello.FirstChild!;
-        Assert.Equal("World!", world.Data!.Text);
-        Assert.False(world.Data!.HasFeature(ExportedSegment.F_EOL_TAIL));
     }
 
     [Fact]

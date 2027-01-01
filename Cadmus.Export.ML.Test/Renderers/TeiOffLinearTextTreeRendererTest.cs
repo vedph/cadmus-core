@@ -158,9 +158,8 @@ public sealed class TeiOffLinearTextTreeRendererTest
             Source = item
         });
 
-        // assert: note that the ID is duplicated for 4 because of splitting,
-        // should you need unique IDs you can add a filter to change each
-        // duplicate with a new ID
+        // assert: note that the node split at the end of the line has a
+        // different ID for each of its segments
         Assert.Equal(
             $"<p source=\"^{item.Id}\" n=\"1\" xmlns=\"http://www.tei-c.org/ns/1.0\">" +
             "qu" +
@@ -169,7 +168,7 @@ public sealed class TeiOffLinearTextTreeRendererTest
             "<seg xml:id=\"seg3\">b</seg>" +
             "<seg xml:id=\"seg4\">ixit</seg></p>" +
             $"<p source=\"^{item.Id}\" n=\"2\" xmlns=\"http://www.tei-c.org/ns/1.0\">" +
-            "<seg xml:id=\"seg4\">annos</seg>" +
+            "<seg xml:id=\"seg5\">annos</seg>" +
             " XX</p>", xml);
     }
 }

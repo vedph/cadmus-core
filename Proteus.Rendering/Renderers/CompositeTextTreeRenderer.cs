@@ -18,6 +18,36 @@ public abstract class CompositeTextTreeRenderer<THandledType> :
     public ITextTreeRenderer<THandledType>? Component { get; set; }
 
     /// <summary>
+    /// Resets the state of this renderer and of its component.
+    /// </summary>
+    /// <param name="context">The context.</param>
+    public override void Reset(IRendererContext context)
+    {
+        base.Reset(context);
+        Component?.Reset(context);
+    }
+
+    /// <summary>
+    /// Called when group has changed. This notifies the component.
+    /// </summary>
+    /// <param name="context">The context.</param>
+    /// <param name="prevGroupId">The previous group identifier.</param>
+    public override void OnGroupChanged(IRendererContext context,
+        string? prevGroupId)
+    {
+        base.OnGroupChanged(context, prevGroupId);
+        Component?.OnGroupChanged(context, prevGroupId);
+    }
+
+    /// <summary>
+    /// Closes the current group of the component, if any.
+    /// </summary>
+    /// <param name="context">The context.</param>
+    /// <returns>Tail of the group or null.</returns>
+    public override THandledType? RenderGroupTail(IRendererContext context)
+        => Component != null ? Component.RenderGroupTail(context) : default;
+
+    /// <summary>
     /// Called before rendering each sub-tree.
     /// </summary>
     /// <param name="tree">The multi-branches tree.</param>

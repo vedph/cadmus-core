@@ -194,13 +194,16 @@ public class BlockLinearTextTreeFilterTests
 
         TreeNode<ExportedSegment> result = filter.Apply(root, new Item());
 
-        // root
-        Assert.NotNull(result.Data);
-        Assert.True(result.Data.HasFeature(ExportedSegment.F_EOL_TAIL));
+        // blank line
+        Assert.Null(result.Data);
+        Assert.Single(result.Children);
+        TreeNode<ExportedSegment> blank = result.Children[0];
+        Assert.Equal("", blank.Data!.Text);
+        Assert.True(blank.Data.HasFeature(ExportedSegment.F_EOL_TAIL));
 
         // Hello\n
-        Assert.Single(result.Children);
-        TreeNode<ExportedSegment> hello = result.Children[0];
+        Assert.Single(blank.Children);
+        TreeNode<ExportedSegment> hello = blank.Children[0];
         Assert.Equal("Hello", hello.Data!.Text);
         Assert.True(hello.Data.HasFeature(ExportedSegment.F_EOL_TAIL));
 
@@ -243,8 +246,14 @@ public class BlockLinearTextTreeFilterTests
         Assert.Equal("Hello", hello.Data!.Text);
         Assert.True(hello.Data.HasFeature(ExportedSegment.F_EOL_TAIL));
 
+        // blank line
+        TreeNode<ExportedSegment> blank = hello.FirstChild!;
+        Assert.NotNull(blank);
+        Assert.Equal("", blank.Data!.Text);
+        Assert.True(blank.Data.HasFeature(ExportedSegment.F_EOL_TAIL));
+
         // world
-        TreeNode<ExportedSegment> world = hello.FirstChild!;
+        TreeNode<ExportedSegment> world = blank.FirstChild!;
         Assert.NotNull(world);
         Assert.Empty(world.Children);
         Assert.Equal("world", world.Data!.Text);

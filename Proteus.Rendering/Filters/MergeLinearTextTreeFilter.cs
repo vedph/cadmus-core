@@ -59,6 +59,11 @@ public sealed class MergeLinearTextTreeFilter : ITextTreeFilter,
         return keys;
     }
 
+    // the data are cloned too, because merging changes them
+    private static TreeNode<ExportedSegment> CloneNode(
+        TreeNode<ExportedSegment> node) =>
+        node.Clone(false, false, data => data?.Clone());
+
     /// <summary>
     /// Applies this filter to the specified tree, generating a new tree or
     /// just returning the source tree if no merge is possible.
@@ -82,7 +87,7 @@ public sealed class MergeLinearTextTreeFilter : ITextTreeFilter,
 
         // add to it a copy of first node as child
         TreeNode<ExportedSegment> target = root.AddChild(
-            tree.FirstChild.Clone(false, false));
+            CloneNode(tree.FirstChild));
 
         // collect relevant features from it
         HashSet<string> segFeats = GetRelevantFeatures(tree.FirstChild);
@@ -113,7 +118,7 @@ public sealed class MergeLinearTextTreeFilter : ITextTreeFilter,
             else
             {
                 // append a copy current node to the built branch
-                target = target.AddChild(current.Clone(false, false));
+                target = target.AddChild(CloneNode(current));
                 // move to next child
                 current = current.FirstChild;
             }

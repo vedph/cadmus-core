@@ -55,6 +55,17 @@ public abstract class TextTreeRenderer<THandledType> :
     }
 
     /// <summary>
+    /// Closes the current group of items if any, rendering its tail. The
+    /// default implementation does nothing.
+    /// </summary>
+    /// <param name="context">The context.</param>
+    /// <returns>Tail of the group or null.</returns>
+    public virtual THandledType? RenderGroupTail(IRendererContext context)
+    {
+        return default;
+    }
+
+    /// <summary>
     /// Renders the tail of the output. This is called by the item composer
     /// once when ending the rendering process and can be used to output
     /// specific content at the document's end.

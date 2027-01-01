@@ -25,7 +25,28 @@ public interface ITextTreeRenderer<THandledType> : IHasLogger
     /// <returns>Head content.</returns>
     THandledType? RenderHead(IRendererContext context);
 
-    //void OnGroupChanged(IRendererContext context, string? prevGroupId);
+    /// <summary>
+    /// Called when the group of the items being rendered has changed, before
+    /// rendering the first item of the new group. The default implementation
+    /// does nothing.
+    /// </summary>
+    /// <param name="context">The context, with the data of the new item.
+    /// </param>
+    /// <param name="prevGroupId">The previous group identifier, or null.
+    /// </param>
+    void OnGroupChanged(IRendererContext context, string? prevGroupId)
+    {
+    }
+
+    /// <summary>
+    /// Closes the current group of items if any, rendering its tail. This is
+    /// called by item composers when the output of the group ends, i.e. at
+    /// the end of the rendering process, or before changing the output file.
+    /// The default implementation does nothing.
+    /// </summary>
+    /// <param name="context">The context.</param>
+    /// <returns>Tail of the group or null.</returns>
+    THandledType? RenderGroupTail(IRendererContext context) => default;
 
     /// <summary>
     /// Renders the specified tree.

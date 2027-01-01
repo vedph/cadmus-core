@@ -18,6 +18,46 @@ public sealed class MergeLinearTextTreeFilterTest
     }
 
     [Fact]
+    public void Apply_FeaturesWithoutValue_Merged()
+    {
+        TreeNode<ExportedSegment> root = new();
+        root.AddChild(CreateNode("a", [new StringPair("x", null)]))
+            .AddChild(CreateNode("b", [new StringPair("x", null)]))
+            .AddChild(CreateNode("c", [new StringPair("x", "1")]));
+
+        TreeNode<ExportedSegment> ab =
+            new MergeLinearTextTreeFilter().Apply(root).FirstChild!;
+
+        Assert.Equal("ab", ab.Data!.Text);
+        Assert.Null(Assert.Single(ab.Data.Features!).Value);
+        Assert.Equal("c", ab.FirstChild!.Data!.Text);
+    }
+
+    [Fact]
+    public void Apply_Twice_SourceTreeUnchanged()
+    {
+        TreeNode<ExportedSegment> root = new();
+        TreeNode<ExportedSegment> a = root.AddChild(CreateNode("a"));
+        TreeNode<ExportedSegment> b = a.AddChild(CreateNode("b", null, "p1"));
+        b.Data!.Tags = ["t1"];
+        TreeNode<ExportedSegment> c = b.AddChild(CreateNode("c", null, "p2"));
+        c.Data!.Tags = ["t2"];
+
+        for (int i = 0; i < 2; i++)
+        {
+            ExportedSegment abc = new MergeLinearTextTreeFilter()
+                .Apply(root).FirstChild!.Data!;
+            Assert.Equal("abc", abc.Text);
+            Assert.Equal(["p1", "p2"], abc.Payloads!);
+            Assert.Equal(2, abc.Tags!.Count);
+        }
+        Assert.Equal("a", a.Data!.Text);
+        Assert.Null(a.Data.Payloads);
+        Assert.Single(b.Data.Payloads!);
+        Assert.Single(b.Data.Tags);
+    }
+
+    [Fact]
     public void Apply_WithEmptyTree_ReturnsEmptyTree()
     {
         MergeLinearTextTreeFilter filter = new();

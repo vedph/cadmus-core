@@ -1,6 +1,7 @@
 ﻿using Cadmus.Core;
 using Cadmus.Core.Storage;
 using Fusi.Tools;
+using Fusi.Tools.Data;
 using Proteus.Rendering;
 using System;
 using System.Collections.Concurrent;
@@ -15,6 +16,7 @@ namespace Cadmus.Export;
 public class CadmusRendererContext : DataDictionary, IRendererContext
 {
     private readonly ConcurrentDictionary<string, int> _counters = [];
+    private FragmentLinkTable? _links;
 
     /// <summary>
     /// Gets or sets the item being rendered.
@@ -41,6 +43,31 @@ public class CadmusRendererContext : DataDictionary, IRendererContext
     public ICadmusRepository? Repository { get; set; }
 
     /// <summary>
+    /// Gets or sets the URI of the document with the text, as seen from
+    /// those with the layers. This is prepended to all the pointers from
+    /// layers to text. It is empty when text and layers are in the same
+    /// document.
+    /// </summary>
+    public string TextUri { get; set; } = "";
+
+    /// <summary>
+    /// Gets the links between the fragments of the layers and the segments
+    /// of the text in the specified tree. The links are built only once for
+    /// each tree.
+    /// </summary>
+    /// <param name="tree">The text tree, after applying all its filters.
+    /// </param>
+    /// <returns>The links.</returns>
+    /// <exception cref="ArgumentNullException">tree</exception>
+    public FragmentLinkTable GetFragmentLinks(TreeNode<ExportedSegment> tree)
+    {
+        ArgumentNullException.ThrowIfNull(tree);
+
+        if (_links?.Tree != tree) _links = new FragmentLinkTable(tree, this);
+        return _links;
+    }
+
+    /// <summary>
     /// Clears this context.
     /// </summary>
     /// <param name="seeds">if set to <c>true</c> also reset the ID maps
@@ -48,6 +75,8 @@ public class CadmusRendererContext : DataDictionary, IRendererContext
     public virtual void Clear(bool seeds = false)
     {
         Source = null;
+        TextUri = "";
+        _links = null;
         Data.Clear();
 
         foreach (IdMap map in IdMaps.Values) map.Reset(seeds);

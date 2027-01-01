@@ -85,9 +85,7 @@ public sealed class FlagRendererContextSupplier : ICadmusRendererContextSupplier
     public void Supply(CadmusRendererContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        IItem item = (IItem)context.Source!;
-
-        if (context.Source == null || item.Flags == 0) return;
+        if (context.Source is not IItem item) return;
 
         // on
         foreach (int n in _on.Keys)

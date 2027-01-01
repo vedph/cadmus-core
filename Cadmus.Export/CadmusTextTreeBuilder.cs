@@ -171,25 +171,39 @@ public sealed class CadmusTextTreeBuilder
     public TreeNode<ExportedSegment>? Build(IItem item,
         HashSet<string>? layerPartTypeIds = null)
     {
+        return BuildWithLayers(item, p => layerPartTypeIds == null ||
+            layerPartTypeIds.Count == 0 ||
+            layerPartTypeIds.Contains(p.TypeId));
+    }
+
+    /// <summary>
+    /// Builds a text tree from the specified item, including only the layer
+    /// parts matching the specified filter.
+    /// </summary>
+    /// <param name="item">The item.</param>
+    /// <param name="layerFilter">The function telling whether a layer part
+    /// must be included.</param>
+    /// <returns>Tree or null when the item has no text.</returns>
+    /// <exception cref="ArgumentNullException">item or layerFilter</exception>
+    public TreeNode<ExportedSegment>? BuildWithLayers(IItem item,
+        Func<IPart, bool> layerFilter)
+    {
         ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(layerFilter);
 
         // text: there must be one
         IPart? textPart = GetTextPart(item);
         if (textPart == null) return null;
 
-        // layers: collect item layer parts
-        IList<IPart> layerParts = GetLayerParts(item);
-
-        // filter out unwanted layer parts
-        if (layerPartTypeIds?.Count > 0)
-        {
-            layerParts = [.. layerParts.Where(p =>
-                layerPartTypeIds.Contains(p.TypeId))];
-        }
+        // layers: collect the requested item layer parts
+        IList<IPart> layerParts = [.. GetLayerParts(item).Where(layerFilter)];
 
         // flatten ranges
         Tuple<string, IList<AnnotatedTextRange>> tr =
             _flattener.Flatten(textPart, layerParts);
+
+        // an empty text has no ranges: the tree is just its root
+        if (tr.Item1.Length == 0) return new TreeNode<ExportedSegment>();
 
         // merge ranges
         IList<AnnotatedTextRange> mergedRanges = AnnotatedTextRange.GetConsecutiveRanges(

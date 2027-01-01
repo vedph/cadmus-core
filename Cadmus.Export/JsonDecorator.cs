@@ -19,7 +19,8 @@ public static class JsonDecorator
     /// (named after <paramref name="keyPropName"/>) to each fragment
     /// in the <c>fragments</c> array. The key is built from the part's
     /// type ID optionally followed by <c>:</c> and role ID, plus each
-    /// fragment's index after <c>@</c>.
+    /// fragment's index after <c>@</c>. The part can be either the JSON root
+    /// object, or the value of its <c>root</c> property.
     /// </summary>
     /// <param name="json">The json.</param>
     /// <param name="keyPropName">Name of the key property.</param>
@@ -33,7 +34,9 @@ public static class JsonDecorator
         ArgumentNullException.ThrowIfNull(keyPropName);
 
         JsonNode? doc = JsonNode.Parse(json);
-        JsonObject? root = doc?["root"]?.AsObject();
+        // the part might be wrapped in a root property
+        JsonObject? root = doc as JsonObject;
+        if (root?["root"] is JsonObject wrapped) root = wrapped;
         if (root == null) return json;
 
         string? typeId = root["typeId"]?.GetValue<string>();

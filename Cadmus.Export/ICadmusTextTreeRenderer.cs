@@ -14,6 +14,4 @@ public interface ICadmusTextTreeRenderer : ITextTreeRenderer<string>
     /// Text filters.
     /// </summary>
     List<ITextFilter> Filters { get; }
-
-    //void OnGroupChanged(IItem item, string? prevGroupId, CadmusRendererContext context);
 }

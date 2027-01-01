@@ -12,8 +12,9 @@ namespace Cadmus.Export.ML.Renderers;
 
 /// <summary>
 /// Standoff TEI text tree renderer. This renders the base text from a linear
-/// tree into a TEI segmented text using <c>seg</c>, each with its mapped ID,
-/// so that it can be targeted by annotations.
+/// tree into a TEI segmented text using <c>seg</c>, each with its unique ID
+/// from the context's <see cref="FragmentLinkTable"/>, so that it can be
+/// targeted by annotations.
 /// <para>Tag: <c>it.vedph.text-tree-renderer.tei-off-linear</c>.</para>
 /// </summary>
 [Tag("it.vedph.text-tree-renderer.tei-off-linear")]
@@ -38,6 +39,8 @@ public sealed class TeiOffLinearTextTreeRenderer : CadmusTextTreeRenderer,
     public void Configure(XmlTextTreeRendererOptions options)
     {
         _options = options ?? new XmlTextTreeRendererOptions();
+        GroupHeadTemplate = _options.GroupHeadTemplate;
+        GroupTailTemplate = _options.GroupTailTemplate;
     }
 
     /// <summary>
@@ -81,21 +84,17 @@ public sealed class TeiOffLinearTextTreeRenderer : CadmusTextTreeRenderer,
             new XAttribute("n", 1));
         root.Add(block);
 
-        // traverse nodes and build the XML (each node corresponds to a fragment)
+        // traverse nodes and build the XML, wrapping the linked ones
+        FragmentLinkTable links = context.GetFragmentLinks(tree);
         tree.Traverse(node =>
         {
             if (node.Data?.Text != null)
             {
-                AnnotatedTextRange? range = CadmusTextTreeBuilder
-                    .GetSegmentFirstRange(node.Data);
-
-                if (range?.FragmentIds?.Count > 0)
+                string? id = links.GetSegmentId(node);
+                if (id != null)
                 {
-                    int id = context.MapSourceId("seg",
-                        $"{(context.Source as IItem)!.Id}/{node.Id}");
-
                     XElement seg = new(NamespaceOptions.TEI + "seg",
-                        new XAttribute(NamespaceOptions.XML + "id", $"seg{id}"),
+                        new XAttribute(NamespaceOptions.XML + "id", id),
                         node.Data.Text);
 
                     block.Add(seg);
@@ -120,7 +119,7 @@ public sealed class TeiOffLinearTextTreeRenderer : CadmusTextTreeRenderer,
             return true;
         });
 
-        string xml = _options.IsRootIncluded
+        return _options.IsRootIncluded
             ? root.ToString(_options.IsIndented
                 ? SaveOptions.OmitDuplicateNamespaces
                 : SaveOptions.OmitDuplicateNamespaces |
@@ -130,10 +129,5 @@ public sealed class TeiOffLinearTextTreeRenderer : CadmusTextTreeRenderer,
             ? SaveOptions.OmitDuplicateNamespaces
             : SaveOptions.OmitDuplicateNamespaces |
                 SaveOptions.DisableFormatting)));
-
-        // if there is a pending group ID:
-        // - if there is a current group, prepend tail.
-        // - prepend head.
-        return WrapXml(xml, context);
     }
 }

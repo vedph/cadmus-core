@@ -1,0 +1,60 @@
+{
+  "ItemIdCollector": {
+    "Id": "it.vedph.item-id-collector.mongo",
+    "Options": {
+      "FacetId": "text"
+    }
+  },
+  "TextPartFlatteners": [
+    {
+      "Keys": "token",
+      "Id": "it.vedph.text-flattener.token"
+    }
+  ],
+  "TextTreeFilters": [
+    {
+      "Keys": "block-linear",
+      "Id": "it.vedph.text-tree-filter.block-linear"
+    }
+  ],
+  "TextTreeRenderers": [
+    {
+      "Keys": "text",
+      "Id": "it.vedph.text-tree-renderer.tei-off-linear"
+    }
+  ],
+  "JsonRenderers": [
+    {
+      "Keys": "it.vedph.token-text-layer:fr.it.vedph.apparatus",
+      "Id": "it.vedph.json-renderer.tei-off.apparatus"
+    },
+    {
+      "Keys": "it.vedph.token-text-layer:fr.it.vedph.comment",
+      "Id": "it.vedph.json-renderer.xslt",
+      "Options": {
+        "WrappedEntryNames": {
+          "fragments": "fragment"
+        },
+        "Xslt": "<xsl:stylesheet version='1.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform' xmlns='http://www.tei-c.org/ns/1.0'><xsl:output method='xml' omit-xml-declaration='yes'/><xsl:template match='/'><xsl:if test='//fragment[_target]'><listAnnotation><xsl:apply-templates select='//fragment[_target]'/></listAnnotation></xsl:if></xsl:template><xsl:template match='fragment'><note target='{_target}'><xsl:if test='normalize-space(tag)'><xsl:attribute name='type'><xsl:value-of select='tag'/></xsl:attribute></xsl:if><xsl:value-of select='text'/></note></xsl:template></xsl:stylesheet>"
+      }
+    }
+  ],
+  "ItemComposers": [
+    {
+      "Keys": "default",
+      "Id": "it.vedph.item-composer.tei-standoff.fs",
+      "Options": {
+        "OutputDirectory": "OUTPUT_DIR",
+        "TextPartFlattenerKey": "token",
+        "TextTreeFilterKeys": [
+          "block-linear"
+        ],
+        "TextTreeRendererKey": "text",
+        "JsonRendererKeys": [
+          "it.vedph.token-text-layer:fr.it.vedph.apparatus",
+          "it.vedph.token-text-layer:fr.it.vedph.comment"
+        ]
+      }
+    }
+  ]
+}

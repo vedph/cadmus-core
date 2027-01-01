@@ -1,11 +1,9 @@
-﻿using Cadmus.Core;
-using Cadmus.Export.Renderers;
+﻿using Cadmus.General.Parts;
+using Cadmus.Philology.Parts;
 using Fusi.Tools.Configuration;
 using Fusi.Tools.Data;
-using MongoDB.Driver;
 using Proteus.Core.Text;
 using Proteus.Rendering;
-using Proteus.Text.Xml;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,25 +12,33 @@ using System.Xml.Linq;
 namespace Cadmus.Export.ML.Renderers;
 
 /// <summary>
-/// TEI parallel segmentation tree with single apparatus layer renderer.
+/// TEI parallel segmentation renderer, for a text with a single apparatus
+/// layer. The output is like that of <see cref="TeiAppLinearTextTreeRenderer"/>,
+/// but each <c>app</c> has all the witnesses, so that the full text of each of
+/// them can be got from it. In fact, an apparatus usually reports only the
+/// variants discarded from the base text; so, a witness without a variant at
+/// some point is assumed to agree with the base text there, and is added to
+/// its <c>lem</c>.
+/// <para>This uses the base text in a linear tree. If the tree has branches
+/// (e.g. because it was built by a filter merging versions into it), its first
+/// branch is used.</para>
 /// <para>Tag: <c>it.vedph.text-tree-renderer.tei-app-parallel</c>.</para>
 /// </summary>
+/// <seealso cref="TeiAppTextTreeRenderer" />
 [Tag("it.vedph.text-tree-renderer.tei-app-parallel")]
-public sealed class TeiAppParallelTextTreeRenderer : CadmusTextTreeRenderer,
+public sealed class TeiAppParallelTextTreeRenderer : TeiAppTextTreeRenderer,
     IConfigurable<TeiAppParallelTextTreeRendererOptions>
 {
-    private TeiAppHelper _tei;
-    private TeiAppParallelTextTreeRendererOptions _options;
-
     /// <summary>
-    /// Initializes a new instance of the <see cref="TeiAppParallelTextTreeRenderer"/>
-    /// class.
+    /// The key of the optional context data with the identifiers of all the
+    /// witnesses for the item being rendered, separated by spaces. This can
+    /// be set by a context supplier when witnesses vary among items, and
+    /// has precedence over the options.
     /// </summary>
-    public TeiAppParallelTextTreeRenderer()
-    {
-        _options = new();
-        _tei = new TeiAppHelper(_options);
-    }
+    public const string CONTEXT_WITNESSES_KEY = "witnesses";
+
+    private TeiAppParallelTextTreeRendererOptions _parallelOptions = new();
+    private List<string> _witnesses = [];
 
     /// <summary>
     /// Configures this renderer with the specified options.
@@ -40,186 +46,107 @@ public sealed class TeiAppParallelTextTreeRenderer : CadmusTextTreeRenderer,
     /// <param name="options">The options.</param>
     public void Configure(TeiAppParallelTextTreeRendererOptions options)
     {
-        _options = options ?? new TeiAppParallelTextTreeRendererOptions();
-        _tei = new TeiAppHelper(_options);
-
-        GroupHeadTemplate = _options.GroupHeadTemplate;
-        GroupTailTemplate = _options.GroupTailTemplate;
-    }
-
-    private static void ProcessVariants(Dictionary<string, HashSet<string>> variants,
-        string originalText, XElement targetElem)
-    {
-        if (variants.Count == 0) return;
-
-        // for single variant we just output its text
-        if (variants.Count == 1)
-        {
-            targetElem.Add(variants.Keys.First());
-        }
-
-        // for multiple variants, add as many child elements of type lem or rdg
-        // using lem only when the variant's text is original
-        else
-        {
-            // app
-            XElement app = new(NamespaceOptions.TEI + "app");
-            targetElem.Add(app);
-
-            // for each node, add an entry
-            foreach (string text in variants.Keys)
-            {
-                XElement entryElem = text == originalText
-                    ? new(NamespaceOptions.TEI + "lem", text)
-                    : new(NamespaceOptions.TEI + "rdg", text);
-                app.Add(entryElem);
-
-                // TODO wit and resp attrs from variants[text]
-            }
-        }
+        _parallelOptions = options ?? new();
+        Options = _parallelOptions;
     }
 
     /// <summary>
-    /// Renders the specified tree.
+    /// Gets the nodes with the base text, i.e. those in the first branch of
+    /// the tree.
     /// </summary>
     /// <param name="tree">The tree.</param>
-    /// <param name="context">The rendering context.</param>
-    /// <returns>Rendition.</returns>
-    /// <exception cref="ArgumentNullException">tree or context</exception>
-    protected override string DoCadmusRender(TreeNode<ExportedSegment> tree,
-        CadmusRendererContext context)
+    /// <returns>The nodes.</returns>
+    protected override IList<TreeNode<ExportedSegment>> GetTextNodes(
+        TreeNode<ExportedSegment> tree)
     {
         ArgumentNullException.ThrowIfNull(tree);
-        ArgumentNullException.ThrowIfNull(context);
 
-        // configure the helper
-        _tei.Configure(context, tree);
-
-        // get the root element name
-        XName rootName = _options.ResolvePrefixedName(_options.RootElement);
-
-        // get the block name
-        string blockType = "default";
-        if (context.Data.TryGetValue(
-            XmlTextTreeRendererOptions.CONTEXT_BLOCK_TYPE_KEY,
-            out object? value))
+        List<TreeNode<ExportedSegment>> nodes = [];
+        TreeNode<ExportedSegment>? node = tree;
+        while (node != null)
         {
-            blockType = value as string ?? "default";
+            if (node.Data?.Text != null) nodes.Add(node);
+            node = node.HasChildren ? node.Children[0] : null;
+        }
+        return nodes;
+    }
+
+    /// <summary>
+    /// Collects the witnesses of the item.
+    /// </summary>
+    /// <param name="part">The apparatus part, if any.</param>
+    /// <param name="context">The rendering context.</param>
+    protected override void OnRendering(
+        TokenTextLayerPart<ApparatusLayerFragment>? part,
+        CadmusRendererContext context)
+    {
+        if (_parallelOptions.NoImplicitWitnesses)
+        {
+            _witnesses = [];
+            return;
         }
 
-        XName blockName = _options.ResolvePrefixedName(
-            _options.BlockElements[blockType]);
-
-        // get text part
-        IPart? textPart = context.GetTextPart();
-        if (textPart == null) return "";    // should not happen
-
-        // get apparatus layer part
-        //TokenTextLayerPart<ApparatusLayerFragment>? layerPart =
-        //    (context.Source as IItem)!.Parts.FirstOrDefault(p =>
-        //        p.TypeId == "it.vedph.token-text-layer" &&
-        //        p.RoleId == "fr.it.vedph.apparatus")
-        //    as TokenTextLayerPart<ApparatusLayerFragment>;
-
-        // create root element
-        XElement root = new(rootName);
-        XElement block = new(blockName,
-            _options.NoItemSource
-                ? null
-                : new XAttribute("source",
-                    TeiItemComposer.ITEM_ID_PREFIX +
-                        (context.Source as IItem)!.Id),
-            new XAttribute("n", 1));
-        root.Add(block);
-
-        // traverse nodes collecting text variants with their version tags
-        int y = 2;
-        Dictionary<string, HashSet<string>> textVariants = [];
-        string? originalText = null;
-
-        // traverse breadth-first so we can group nodes by their Y level
-        tree.Traverse(node =>
+        IEnumerable<string?> ids;
+        if (context.Data.TryGetValue(CONTEXT_WITNESSES_KEY, out object? value))
         {
-            // skip blank nodes (root)
-            if (node.Data?.Text == null) return true;
+            ids = (value?.ToString() ?? "").Split((char[]?)null,
+                StringSplitOptions.RemoveEmptyEntries);
+        }
+        else if (_parallelOptions.Witnesses?.Count > 0)
+        {
+            ids = _parallelOptions.Witnesses;
+        }
+        else
+        {
+            ids = part?.Fragments.SelectMany(f => f.Entries)
+                .SelectMany(e => e.Witnesses).Select(w => w.Value) ?? [];
+        }
+        _witnesses = [.. Helper.ResolveWitnesses(ids)];
+    }
 
-            // while the node belongs to the current level, add it to the dictionary
-            if (node.GetY() == y)
-            {
-                // set original text for this group (all the nodes in group
-                // should have it equal)
-                AnnotatedTextRange? range =
-                    CadmusTextTreeBuilder.GetSegmentFirstRange(node.Data);
-                originalText ??= range?.Text;
+    /// <summary>
+    /// Adds to <c>lem</c> all the witnesses which have no reading in the
+    /// fragment.
+    /// </summary>
+    /// <param name="app">The element.</param>
+    /// <param name="fragment">The apparatus fragment.</param>
+    /// <param name="context">The rendering context.</param>
+    protected override void OnAppBuilt(XElement app,
+        ApparatusLayerFragment fragment, CadmusRendererContext context)
+    {
+        HashSet<string> explicitIds = [.. Helper.ResolveWitnesses(
+            fragment.Entries.Where(TeiAppHelper.IsReading)
+                .SelectMany(e => e.Witnesses).Select(w => w.Value))];
 
-                if (!textVariants.TryGetValue(node.Data.Text,
-                    out HashSet<string>? tags))
-                {
-                    tags = [];
-                    textVariants[node.Data.Text] = tags;
-                }
+        string implicitIds = TeiAppHelper.JoinPointers(
+            _witnesses.Where(w => !explicitIds.Contains(w)));
+        if (implicitIds.Length == 0) return;
 
-                if (node.Data.Features?.Count > 0)
-                {
-                    foreach (string tag in node.Data.Features.Where(
-                        f => f.Name == "tag").Select(f => f.Value!))
-                    {
-                        tags.Add(tag);
-                    }
-                }
-            }
-            // otherwise, process the current level nodes and start a new group
-            else
-            {
-                ProcessVariants(textVariants, originalText!, block);
-                textVariants.Clear();
-                if (node.Data.Features?.Count > 0)
-                {
-                    foreach (string tag in node.Data.Features.Where(
-                        f => f.Name == "tag").Select(f => f.Value!))
-                    {
-                        if (!textVariants.ContainsKey(node.Data.Text!))
-                            textVariants[node.Data.Text] = [];
-                        textVariants[node.Data.Text].Add(tag);
-                    }
-                }
-                y = node.GetY();
-            }
-            return true;
-        }, true);
-
-        // process the last group
-        ProcessVariants(textVariants, originalText!, block);
-
-        string xml = _options.IsRootIncluded
-            ? root.ToString(_options.IsIndented
-                ? SaveOptions.OmitDuplicateNamespaces
-                : SaveOptions.OmitDuplicateNamespaces |
-                  SaveOptions.DisableFormatting)
-            : string.Concat(root.Nodes().Select(
-            node => node.ToString(_options.IsIndented
-            ? SaveOptions.OmitDuplicateNamespaces
-            : SaveOptions.OmitDuplicateNamespaces |
-                SaveOptions.DisableFormatting)));
-
-        // if there is a pending group ID:
-        // - if there is a current group, prepend tail.
-        // - prepend head.
-        return WrapXml(xml, context);
+        XElement lem = app.Element(NamespaceOptions.TEI + "lem")!;
+        string? wit = lem.Attribute("wit")?.Value;
+        lem.SetAttributeValue("wit", string.IsNullOrEmpty(wit)
+            ? implicitIds : wit + " " + implicitIds);
     }
 }
 
 /// <summary>
-/// Options for <see cref="TeiAppLinearTextTreeRenderer"/>.
+/// Options for <see cref="TeiAppParallelTextTreeRenderer"/>.
 /// </summary>
-/// <seealso cref="XmlTextFilterOptions" />
-public class TeiAppParallelTextTreeRendererOptions : XmlTextTreeRendererOptions
+/// <seealso cref="AppLinearTextTreeRendererOptions" />
+public class TeiAppParallelTextTreeRendererOptions :
+    AppLinearTextTreeRendererOptions
 {
     /// <summary>
-    /// Gets or sets a value indicating whether to omit item source in the
-    /// output XML. Item source can be used either for diagnostic purposes
-    /// or for resolving links in a filter. If you don't need them and you
-    /// want a smaller XML you can set this to true.
+    /// Gets or sets the identifiers of all the witnesses of the text. If not
+    /// set, these are collected from the apparatus of each item. Set them
+    /// when some witnesses may have no variant at all in an item.
     /// </summary>
-    public bool NoItemSource { get; set; }
+    public IList<string>? Witnesses { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether only the witnesses explicitly
+    /// found in an apparatus entry should be rendered. Set this to true when
+    /// you can't assume that the other witnesses agree with the base text.
+    /// </summary>
+    public bool NoImplicitWitnesses { get; set; }
 }

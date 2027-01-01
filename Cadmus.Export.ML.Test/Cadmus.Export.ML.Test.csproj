@@ -9,6 +9,10 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<EmbeddedResource Include="Assets\TeiStandoff.json" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<PackageReference Include="Cadmus.Epigraphy.Parts" />
 		<PackageReference Include="xunit.v3" />
 		<PackageReference Include="coverlet.collector">

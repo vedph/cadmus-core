@@ -1,4 +1,7 @@
-﻿namespace Proteus.Rendering.Test;
+﻿using Fusi.Tools;
+using System.Linq;
+
+namespace Proteus.Rendering.Test;
 
 public sealed class ExportedSegmentTest
 {
@@ -183,6 +186,22 @@ public sealed class ExportedSegmentTest
         ExportedSegment? result = ExportedSegment.MergeSegments(source, null);
 
         Assert.Same(source, result);
+    }
+
+    [Fact]
+    public void MergeSegments_FeatureWithoutValue_Merged()
+    {
+        ExportedSegment source = new("b", [new StringPair("f", null),
+            new StringPair("g", null), new StringPair("g", "1")]);
+        ExportedSegment target = new("a", [new StringPair("f", null),
+            new StringPair("g", "1")]);
+
+        ExportedSegment result = ExportedSegment.MergeSegments(source, target)!;
+
+        Assert.Equal("ab", result.Text);
+        // no duplicates
+        Assert.Equal(["f=", "g=1", "g="],
+            result.Features!.Select(f => $"{f.Name}={f.Value}"));
     }
 
     [Fact]

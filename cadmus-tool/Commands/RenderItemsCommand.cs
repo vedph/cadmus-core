@@ -77,6 +77,10 @@ internal sealed class RenderItemsCommand : AsyncCommand<RenderItemsCommandSettin
                 return Task.FromResult(2);
             }
 
+            // some filters get their data from the repository
+            composer.Context.Repository = repository;
+            composer.Logger = new ConsoleWarningLogger(CliAppContext.Logger);
+
             // create ID collector
             AnsiConsole.WriteLine("Creating item collector...");
             IItemIdCollector? collector = factory.GetItemIdCollector();

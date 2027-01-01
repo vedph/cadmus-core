@@ -1,8 +1,11 @@
 ﻿using Cadmus.Core;
 using Fusi.Tools.Configuration;
 using Fusi.Tools.Data;
+using Fusi.Tools.Text;
+using Microsoft.Extensions.Logging;
 using Proteus.Rendering;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
@@ -20,6 +23,11 @@ public sealed class FSPlainTextItemComposer : ItemComposer, IItemComposer,
 {
     private FSPlainTextItemComposerOptions? _options;
     private string? _fileName;
+    private Dictionary<string, object> _lastItemData = [];
+
+    // ignore case, because the file system might ignore it
+    private readonly HashSet<string> _usedFileNames =
+        new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Configures the object with the specified options.
@@ -29,6 +37,66 @@ public sealed class FSPlainTextItemComposer : ItemComposer, IItemComposer,
     public void Configure(FSPlainTextItemComposerOptions options)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
+    }
+
+    /// <summary>
+    /// Open the composer.
+    /// </summary>
+    /// <param name="output">The output object to use, or null to create
+    /// a new one.</param>
+    public override void Open(ItemComposition? output = null)
+    {
+        _fileName = null;
+        _lastItemData = [];
+        _usedFileNames.Clear();
+        base.Open(output);
+    }
+
+    /// <summary>
+    /// Gets the name of the file to start with the specified item. This is
+    /// never equal to that of another file of the same session, which would
+    /// be overwritten.
+    /// </summary>
+    /// <param name="item">The first item to write in the file.</param>
+    /// <returns>Name without extension.</returns>
+    private string GetFileName(IItem item)
+    {
+        string name = _options!.ItemGrouping &&
+            !string.IsNullOrEmpty(item.GroupId)
+            ? SanitizeFileName(item.GroupId, "_")
+            : SanitizeFileName(item.Title);
+        if (string.IsNullOrWhiteSpace(name)) name = SanitizeFileName(item.Id);
+
+        string unique = name;
+        int n = 1;
+        while (!_usedFileNames.Add(unique)) unique = $"{name}_{++n}";
+
+        if (n > 1)
+        {
+            Logger?.LogWarning("File {FileName} already written: using " +
+                "{UniqueFileName} for group {GroupId}. Are items sorted by " +
+                "group?", name, unique, item.GroupId);
+        }
+        return unique;
+    }
+
+    /// <summary>
+    /// Writes the tails to the current file, if any. Their placeholders
+    /// refer to the last item in the file.
+    /// </summary>
+    private void WriteTails()
+    {
+        if (_fileName == null) return;
+        CloseGroup(_fileName);
+
+        // nothing to end if no item was written
+        if (Output?.Writers.ContainsKey(_fileName) != true ||
+            string.IsNullOrEmpty(_options!.TextTail))
+        {
+            return;
+        }
+        WriteOutput(_fileName,
+            TextTemplate.FillTemplate(_options.TextTail, _lastItemData));
     }
 
     /// <summary>
@@ -68,9 +136,13 @@ public sealed class FSPlainTextItemComposer : ItemComposer, IItemComposer,
         // ignore if not grouping items
         if (_options?.ItemGrouping != true) return;
 
-        // close previous writer if any and set new filename
-        if (_fileName != null) Output?.FlushWriters(true);
-        _fileName = item.GroupId;
+        // close previous writer if any: the next item will start a new file
+        if (_fileName != null)
+        {
+            WriteTails();
+            Output?.FlushWriters(true);
+        }
+        _fileName = null;
     }
 
     /// <summary>
@@ -82,10 +154,8 @@ public sealed class FSPlainTextItemComposer : ItemComposer, IItemComposer,
 
         // first time we must build the filename
         IItem item = (IItem)Context.Source!;
-        _fileName ??= SanitizeFileName(
-                _options!.ItemGrouping && !string.IsNullOrEmpty(item.GroupId)
-                ? item.GroupId
-                : item.Title);
+        _fileName ??= GetFileName(item);
+        _lastItemData = new Dictionary<string, object>(Context.Data);
 
         // item head if any
         if (!string.IsNullOrEmpty(_options!.ItemHead))
@@ -117,10 +187,7 @@ public sealed class FSPlainTextItemComposer : ItemComposer, IItemComposer,
     /// </summary>
     public override void Close()
     {
-        if (_fileName != null && !string.IsNullOrEmpty(_options!.TextTail))
-        {
-            WriteOutput(_fileName, FillTemplate(_options.TextTail));
-        }
+        WriteTails();
         base.Close();
     }
 }
@@ -154,9 +221,9 @@ public class FSPlainTextItemComposerOptions
 
     /// <summary>
     /// Gets or sets the optional text tail. This is written at the end
-    /// of the text flow. Its value can include placeholders in curly
+    /// of each file. Its value can include placeholders in curly
     /// braces, corresponding to any of the metadata keys defined in
-    /// the item composer's context.
+    /// the item composer's context for the last item of the file.
     /// </summary>
     public string? TextTail { get; set; }
 

@@ -32,6 +32,7 @@ public abstract class ItemComposer
 
     private bool _externalOutput;
     private string? _lastGroupId;
+    private readonly HashSet<string> _usedLayerKeys = [];
 
     /// <summary>
     /// Gets or sets the context suppliers.
@@ -57,6 +58,14 @@ public abstract class ItemComposer
     /// Gets the JSON renderers.
     /// </summary>
     public IDictionary<string, IJsonRenderer> JsonRenderers { get; init; }
+
+    /// <summary>
+    /// Gets or sets the keys of the layers to include in the output, or null
+    /// to include all of them. An empty set includes none. Each key is the
+    /// role ID of the layer part (e.g. <c>fr.it.vedph.comment</c>),
+    /// optionally preceded by its type ID and <c>:</c>.
+    /// </summary>
+    public IReadOnlySet<string>? LayerKeys { get; set; }
 
     /// <summary>
     /// Gets the ordinal item number. This is set to 0 when opening the
@@ -168,6 +177,7 @@ public abstract class ItemComposer
         // reset state
         _externalOutput = output != null;
         _lastGroupId = null;
+        _usedLayerKeys.Clear();
         ItemNumber = 0;
 
         // reset context
@@ -175,6 +185,9 @@ public abstract class ItemComposer
 
         // set output
         Output = output ?? new ItemComposition();
+
+        // reset renderer
+        TextTreeRenderer.Reset(Context);
 
         // render head
         string? head = TextTreeRenderer.RenderHead(Context);
@@ -190,6 +203,20 @@ public abstract class ItemComposer
         => template != null
             ? TextTemplate.FillTemplate(template, Context.Data)
             : "";
+
+    /// <summary>
+    /// Closes the current group of items in the text tree renderer, writing
+    /// its tail if any. Call this before ending the output where the group
+    /// was written.
+    /// </summary>
+    /// <param name="key">The key of the writer to write to.</param>
+    protected void CloseGroup(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+
+        string? tail = TextTreeRenderer?.RenderGroupTail(Context);
+        if (!string.IsNullOrEmpty(tail)) WriteOutput(key, tail);
+    }
 
     /// <summary>
     /// Invoked when the item's group changed since the last call to
@@ -224,6 +251,42 @@ public abstract class ItemComposer
     }
 
     /// <summary>
+    /// Determines whether the specified layer part is selected by
+    /// <see cref="LayerKeys"/>.
+    /// </summary>
+    /// <param name="part">The layer part.</param>
+    /// <returns>True if selected.</returns>
+    private bool IsLayerSelected(IPart part)
+    {
+        if (LayerKeys == null) return true;
+
+        string roleKey = part.RoleId ?? "";
+        string fullKey = part.TypeId + CadmusPreviewer.RENDERER_KEY_SEPARATOR +
+            roleKey;
+
+        bool selected = false;
+        foreach (string key in new[] { roleKey, fullKey })
+        {
+            if (!LayerKeys.Contains(key)) continue;
+            _usedLayerKeys.Add(key);
+            selected = true;
+        }
+        return selected;
+    }
+
+    /// <summary>
+    /// Determines whether the specified layer part must be included in the
+    /// text tree. This implementation includes all the layers, unless
+    /// <see cref="LayerKeys"/> or the context select only some of them.
+    /// </summary>
+    /// <param name="part">The layer part.</param>
+    /// <returns>True to include the layer.</returns>
+    protected virtual bool IsLayerIncluded(IPart part) =>
+        IsLayerSelected(part) &&
+        (Context.LayerPartTypeIds.Count == 0 ||
+         Context.LayerPartTypeIds.Contains(part.TypeId));
+
+    /// <summary>
     /// Builds the text tree from the specified item.
     /// </summary>
     /// <param name="item">The item.</param>
@@ -235,8 +298,8 @@ public abstract class ItemComposer
         if (TextPartFlattener == null) return null;
         CadmusTextTreeBuilder builder = new(TextPartFlattener);
 
-        TreeNode<ExportedSegment>? tree = builder.Build(
-            item, Context.LayerPartTypeIds);
+        TreeNode<ExportedSegment>? tree = builder.BuildWithLayers(
+            item, IsLayerIncluded);
         if (tree == null) return null;
 
         // apply tree filters
@@ -301,6 +364,7 @@ public abstract class ItemComposer
         if (item.GroupId != _lastGroupId)
         {
             OnGroupChanged(item, _lastGroupId);
+            TextTreeRenderer?.OnGroupChanged(Context, _lastGroupId);
             _lastGroupId = item.GroupId;
         }
 
@@ -318,6 +382,12 @@ public abstract class ItemComposer
     /// </remarks>
     public virtual void Close()
     {
+        // a key without any layer might be a typo
+        foreach (string key in LayerKeys?.Except(_usedLayerKeys) ?? [])
+        {
+            Logger?.LogWarning("No layer found for key {LayerKey}", key);
+        }
+
         // render tail
         string? tail = TextTreeRenderer!.RenderTail(Context);
         if (!string.IsNullOrEmpty(tail)) WriteOutput("tail", tail);

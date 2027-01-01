@@ -1,9 +1,8 @@
-﻿using Cadmus.Core;
-using Cadmus.Export.Renderers;
+﻿using Cadmus.Export.Renderers;
 using Fusi.Tools.Data;
-using Proteus.Core.Text;
 using Proteus.Rendering;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Xml.Linq;
 
@@ -39,7 +38,8 @@ public abstract class MLJsonRenderer : CadmusJsonRenderer
                 CadmusTextTreeBuilder.GetSegmentFirstRange(node.Data);
             if (range == null) return true;
 
-            bool matchesPrefix = range.FragmentIds.Any(s => s.StartsWith(prefix));
+            bool matchesPrefix = range.FragmentIds.Any(
+                s => IsFragmentId(s, prefix));
 
             // if we found a node matching the prefix
             if (matchesPrefix)
@@ -82,41 +82,42 @@ public abstract class MLJsonRenderer : CadmusJsonRenderer
         return firstNode != null ? (firstNode, lastNode!) : null;
     }
 
+    private static bool IsFragmentId(string id, string prefix)
+    {
+        // the prefix might be followed by a suffix, but not by other digits:
+        // e.g. prefix x@1 matches x@1 and x@1.0, but not x@10
+        return id.StartsWith(prefix, StringComparison.Ordinal) &&
+            (id.Length == prefix.Length ||
+             !char.IsAsciiDigit(prefix[^1]) ||
+             !char.IsAsciiDigit(id[prefix.Length]));
+    }
+
     /// <summary>
-    /// Adds the TEI location for a standoff notation to the specified target
-    /// element. The location is either encoded as a single @loc attribute or
-    /// as a loc child element with @spanFrom and @spanTo attributes.
+    /// Adds the pointers to the text linked to a fragment to the specified
+    /// element, using attribute <c>from</c> for the first (or unique) segment
+    /// and <c>to</c> for the last one.
     /// </summary>
-    /// <param name="first">The first node linked to the fragment.</param>
-    /// <param name="last">The last node linked to the fragment.</param>
-    /// <param name="element">The target element to receive location.</param>
+    /// <param name="fragmentId">The fragment identifier.</param>
+    /// <param name="element">The target element.</param>
+    /// <param name="links">The links.</param>
     /// <param name="context">The rendering context.</param>
+    /// <returns>False if the fragment is not linked to any text.</returns>
     /// <exception cref="ArgumentNullException">any of the arguments is null
     /// </exception>
-    public static void AddTeiLocToElement(TreeNode<ExportedSegment> first,
-        TreeNode<ExportedSegment> last, XElement element,
-        CadmusRendererContext context)
+    public static bool AddTextPointers(string fragmentId, XElement element,
+        FragmentLinkTable links, CadmusRendererContext context)
     {
-        ArgumentNullException.ThrowIfNull(first);
-        ArgumentNullException.ThrowIfNull(last);
+        ArgumentNullException.ThrowIfNull(fragmentId);
         ArgumentNullException.ThrowIfNull(element);
+        ArgumentNullException.ThrowIfNull(links);
         ArgumentNullException.ThrowIfNull(context);
 
-        IItem item = (IItem)context.Source!;
-        if (first == last)
-        {
-            int id = context!.MapSourceId("seg", $"{item.Id}/{first}");
-            element.SetAttributeValue("loc", $"seg{id}");
-        }
-        else
-        {
-            int firstId = context!.MapSourceId("seg", $"{item.Id}/{first}");
-            int lastId = context!.MapSourceId("seg", $"{item.Id}/{last}");
+        IList<string> ids = links.GetSegmentIds(fragmentId);
+        if (ids.Count == 0) return false;
 
-            XElement loc = new(NamespaceOptions.TEI + "loc",
-                new XAttribute("spanFrom", $"seg{firstId}"),
-                new XAttribute("spanTo", $"seg{lastId}"));
-            element.Add(loc);
-        }
+        element.SetAttributeValue("from", $"{context.TextUri}#{ids[0]}");
+        if (ids.Count > 1)
+            element.SetAttributeValue("to", $"{context.TextUri}#{ids[^1]}");
+        return true;
     }
 }

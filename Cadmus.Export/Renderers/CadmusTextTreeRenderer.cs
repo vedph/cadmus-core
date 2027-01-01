@@ -51,49 +51,23 @@ public abstract class CadmusTextTreeRenderer : GroupTextTreeRenderer<string>,
     }
 
     /// <summary>
+    /// Closes the current group of items if any, rendering its tail.
+    /// </summary>
+    /// <param name="context">The context.</param>
+    /// <returns>Tail of the group or empty string.</returns>
+    public override string RenderGroupTail(IRendererContext context)
+        => GetGroupTail();
+
+    /// <summary>
     /// Renders the tail of the output. This is called by the item composer
     /// once when ending the rendering process and can be used to output
-    /// specific content at the document's end.
+    /// specific content at the document's end. The default implementation
+    /// closes the current group, unless this was already done.
     /// </summary>
     /// <param name="context">The context.</param>
     /// <returns>Tail content.</returns>
     public override string RenderTail(IRendererContext context)
-    {
-        // close a group if any
-        if (GroupOrdinal > 0 && !string.IsNullOrEmpty(GroupTailTemplate))
-        {
-            return TextTemplate.FillTemplate(
-                GroupTailTemplate, context.Data);
-        }
-        return "";
-    }
-
-    /// <summary>
-    /// Wraps the received XML in the group head and tail templates, if any.
-    /// </summary>
-    /// <param name="xml">The XML.</param>
-    /// <param name="context">The renderer context.</param>
-    /// <returns>Wrapped XML or just the input XML.</returns>
-    protected string WrapXml(string xml, CadmusRendererContext context)
-    {
-        // if there is a pending group ID:
-        // - if there is a current group, prepend tail.
-        // - prepend head.
-        if (PendingGroupId != null)
-        {
-            if (GroupOrdinal > 0 && !string.IsNullOrEmpty(GroupTailTemplate))
-            {
-                return TextTemplate.FillTemplate(
-                    GroupTailTemplate, context.Data) + xml;
-            }
-            if (!string.IsNullOrEmpty(GroupHeadTemplate))
-            {
-                return TextTemplate.FillTemplate(
-                    GroupHeadTemplate, context.Data) + xml;
-            }
-        }
-        return xml;
-    }
+        => RenderGroupTail(context);
 
     /// <summary>
     /// Renders the specified JSON code.
@@ -116,7 +90,10 @@ public abstract class CadmusTextTreeRenderer : GroupTextTreeRenderer<string>,
         string result = DoCadmusRender(tree, (CadmusRendererContext)context);
 
         // apply filters
-        return ApplyFilters(result, context);
+        result = ApplyFilters(result, context);
+
+        // add the group's head and tail, which are not filtered
+        return WrapXml(result, context);
     }
 
     /// <summary>

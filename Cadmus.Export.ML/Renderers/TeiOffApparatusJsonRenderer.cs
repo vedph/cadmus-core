@@ -1,4 +1,5 @@
-﻿using Cadmus.Philology.Parts;
+﻿using Cadmus.General.Parts;
+using Cadmus.Philology.Parts;
 using Fusi.Tools.Configuration;
 using System;
 using System.Text.Json;
@@ -14,18 +15,21 @@ namespace Cadmus.Export.ML.Renderers;
 /// <summary>
 /// JSON renderer for standoff TEI apparatus layer part. This works in tandem
 /// with <see cref="TeiOffLinearTextTreeRenderer"/>, whose task is building the
-/// base text referenced by the apparatus entries.
+/// base text referenced by the apparatus entries. Its output is a
+/// <c>listApp</c> with an <c>app</c> for each fragment, whose <c>from</c> and
+/// <c>to</c> attributes point to the text (double end-point method).
+/// <para>Tag: <c>it.vedph.json-renderer.tei-off.apparatus</c>.</para>
 /// </summary>
 /// <seealso cref="Export.Renderers.CadmusJsonRenderer" />
 /// <seealso cref="IJsonRenderer" />
 [Tag("it.vedph.json-renderer.tei-off.apparatus")]
 public sealed class TeiOffApparatusJsonRenderer : MLJsonRenderer,
-    IJsonRenderer, IConfigurable<AppLinearTextTreeRendererOptions>
+    IJsonRenderer, IConfigurable<TeiOffApparatusJsonRendererOptions>
 {
     private readonly JsonSerializerOptions _jsonOptions;
     private TeiAppHelper _tei;
 
-    private AppLinearTextTreeRendererOptions _options;
+    private TeiOffApparatusJsonRendererOptions _options;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TeiOffApparatusJsonRenderer"/>
@@ -39,7 +43,7 @@ public sealed class TeiOffApparatusJsonRenderer : MLJsonRenderer,
             PropertyNameCaseInsensitive = true,
         };
         _options = new();
-        _tei = new(_options);
+        _tei = TeiAppHelper.Create(_options);
     }
 
     /// <summary>
@@ -47,10 +51,10 @@ public sealed class TeiOffApparatusJsonRenderer : MLJsonRenderer,
     /// </summary>
     /// <param name="options">The options.</param>
     /// <exception cref="ArgumentNullException">options</exception>
-    public void Configure(AppLinearTextTreeRendererOptions options)
+    public void Configure(TeiOffApparatusJsonRendererOptions options)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
-        _tei = new TeiAppHelper(_options);
+        _tei = TeiAppHelper.Create(_options);
     }
 
     /// <summary>
@@ -75,47 +79,65 @@ public sealed class TeiOffApparatusJsonRenderer : MLJsonRenderer,
         // configure the helper
         _tei.Configure(context, tree);
 
-        // get the text part
-        IPart? textPart = context.GetTextPart();
-        if (textPart == null) return "";
-
         // read fragments array
         JsonNode? root = JsonNode.Parse(json);
-        if (root == null) return "";
         ApparatusLayerFragment[]? fragments =
-            root["fragments"].Deserialize<ApparatusLayerFragment[]>(_jsonOptions);
-        if (fragments == null || context == null) return "";
+            root?["fragments"].Deserialize<ApparatusLayerFragment[]>(_jsonOptions);
+        if (fragments == null) return "";
 
-        // div @xml:id="item<ID>"
-        // get the root element name (usually div)
-        XName rootName = _options.ResolvePrefixedName(_options.RootElement);
+        // get the prefix of fragment IDs from the part
+        TokenTextLayerPart<ApparatusLayerFragment> defaultPart = new();
+        string typeId = root!["typeId"]?.GetValue<string>()
+            ?? defaultPart.TypeId;
+        string roleId = root["roleId"]?.GetValue<string>()
+            ?? defaultPart.RoleId!;
+        string prefix = $"{typeId}:{roleId}@";
+        IItem? item = context.Source as IItem;
+        string partId = root["id"]?.GetValue<string>()
+            ?? $"{item?.Id}/{roleId}";
 
-        XElement itemDiv = new(rootName,
-            new XAttribute(NamespaceOptions.XML + "id",
-            $"item{(context.Source as IItem)!.Id}"));
-
-        // process each fragment
-        for (int frIndex = 0; frIndex < fragments.Length; frIndex++)
+        // listApp @source="^ID"
+        XElement list = new(_options.ResolvePrefixedName(_options.RootElement));
+        if (!_options.NoItemSource && item != null)
         {
-            ApparatusLayerFragment fr = fragments[frIndex];
-
-            // div @type="TAG"
-            XElement frDiv = new(NamespaceOptions.TEI + "div");
-            if (!string.IsNullOrEmpty(fr.Tag))
-                frDiv.SetAttributeValue("type", fr.Tag);
-            itemDiv.Add(frDiv);
-
-            foreach (ApparatusEntry entry in fr.Entries)
-            {
-                // div/app @n="INDEX + 1"
-                XElement? app = _tei.BuildAppElement(
-                    textPart.Id, fr, frIndex, true);
-                if (app != null) frDiv.Add(app);
-            }
+            list.SetAttributeValue("source",
+                TeiItemComposer.ITEM_ID_PREFIX + item.Id);
         }
 
-        return itemDiv.ToString(_options.IsIndented
+        // app for each fragment linked to the text
+        FragmentLinkTable links = context.GetFragmentLinks(tree);
+        for (int i = 0; i < fragments.Length; i++)
+        {
+            string fragmentId = prefix + i;
+            XElement app = _tei.BuildAppElement(partId, fragments[i], i,
+                links.GetText(fragmentId), _options.ZeroVariantType);
+
+            if (AddTextPointers(fragmentId, app, links, context))
+                list.Add(app);
+        }
+        if (!list.HasElements) return "";
+
+        return list.ToString(_options.IsIndented
             ? SaveOptions.OmitDuplicateNamespaces
             : SaveOptions.DisableFormatting | SaveOptions.OmitDuplicateNamespaces);
+    }
+}
+
+/// <summary>
+/// Options for <see cref="TeiOffApparatusJsonRenderer"/>. These are the same
+/// of the linear apparatus renderer, except for the default value of
+/// <see cref="XmlTextTreeRendererOptions.RootElement"/>, which here is
+/// <c>tei:listApp</c>.
+/// </summary>
+public class TeiOffApparatusJsonRendererOptions :
+    AppLinearTextTreeRendererOptions
+{
+    /// <summary>
+    /// Initializes a new instance of the
+    /// <see cref="TeiOffApparatusJsonRendererOptions"/> class.
+    /// </summary>
+    public TeiOffApparatusJsonRendererOptions()
+    {
+        RootElement = "tei:listApp";
     }
 }

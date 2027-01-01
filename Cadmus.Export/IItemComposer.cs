@@ -1,6 +1,7 @@
 ﻿using Cadmus.Core;
 using Microsoft.Extensions.Logging;
 using Proteus.Rendering;
+using System;
 using System.Collections.Generic;
 using System.IO;
 
@@ -48,6 +49,29 @@ public interface IItemComposer
     /// <c>:</c> and its role ID when present.
     /// </summary>
     IDictionary<string, IJsonRenderer> JsonRenderers { get; }
+
+    /// <summary>
+    /// Gets or sets the keys of the layers to include in the output, or null
+    /// to include all of them. An empty set includes none. Each key is the
+    /// role ID of the layer part (e.g. <c>fr.it.vedph.comment</c>),
+    /// optionally preceded by its type ID and <c>:</c>.
+    /// </summary>
+    /// <remarks>By default, a composer does not support this selection.
+    /// </remarks>
+    /// <exception cref="NotSupportedException">selection not supported
+    /// </exception>
+    IReadOnlySet<string>? LayerKeys
+    {
+        get => null;
+        set
+        {
+            if (value != null)
+            {
+                throw new NotSupportedException(
+                    $"{GetType().Name} does not support layers selection");
+            }
+        }
+    }
 
     /// <summary>
     /// Gets the ordinal item number. This is set to 0 when opening the

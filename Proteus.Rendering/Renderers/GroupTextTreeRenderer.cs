@@ -1,10 +1,14 @@
 ﻿using Fusi.Tools.Text;
+using System;
+using System.Collections.Generic;
 
 namespace Proteus.Rendering.Renderers;
 
 /// <summary>
-/// A text tree renderer which handles items groups so that each group becomes
-/// a distinct TEI document in output.
+/// A text tree renderer which can wrap each group of items in a head and a
+/// tail. The head is rendered before the first rendered item of the group,
+/// and the tail after the last one. So, groups without any rendered item have
+/// neither of them.
 /// </summary>
 /// <seealso cref="TextTreeRenderer{HandledType}" />
 public abstract class GroupTextTreeRenderer<HandledType> :
@@ -16,8 +20,15 @@ public abstract class GroupTextTreeRenderer<HandledType> :
     /// </summary>
     protected int GroupOrdinal { get; private set; }
 
+    // the data of the last item rendered in the open group, or null if no
+    // group is open. These are used for the tail, because when it gets
+    // rendered the context already belongs to another item
+    private Dictionary<string, object>? _groupData;
+    private string _pendingTail = "";
+
     /// <summary>
-    /// Gets or sets the pending group ID. This is set when a group changes.
+    /// Gets or sets the pending group ID. This is set when a group changes,
+    /// and cleared once its head has been rendered.
     /// </summary>
     protected string? PendingGroupId { get; private set; }
 
@@ -42,6 +53,8 @@ public abstract class GroupTextTreeRenderer<HandledType> :
     {
         GroupOrdinal = 0;
         PendingGroupId = null;
+        _groupData = null;
+        _pendingTail = "";
     }
 
     /// <summary>
@@ -59,34 +72,64 @@ public abstract class GroupTextTreeRenderer<HandledType> :
     public override void OnGroupChanged(IRendererContext context,
         string? prevGroupId)
     {
+        CloseGroup();
         GroupOrdinal++;
         PendingGroupId = GetGroupId(context);
+        if (string.IsNullOrEmpty(PendingGroupId)) PendingGroupId = null;
+    }
+
+    private void CloseGroup()
+    {
+        if (_groupData == null) return;
+
+        if (!string.IsNullOrEmpty(GroupTailTemplate))
+        {
+            _pendingTail += TextTemplate.FillTemplate(
+                GroupTailTemplate, _groupData);
+        }
+        _groupData = null;
     }
 
     /// <summary>
-    /// Wraps the received XML in the group head and tail templates, if any.
+    /// Closes the current group if any, and gets the tail still to be
+    /// rendered.
+    /// </summary>
+    /// <returns>Tail or empty string.</returns>
+    protected string GetGroupTail()
+    {
+        CloseGroup();
+        string tail = _pendingTail;
+        _pendingTail = "";
+        return tail;
+    }
+
+    /// <summary>
+    /// Prepends to the received XML the tail of the previous group and the
+    /// head of the new one, if they are still to be rendered.
     /// </summary>
     /// <param name="xml">The XML.</param>
     /// <param name="context">The renderer context.</param>
     /// <returns>Wrapped XML or just the input XML.</returns>
     protected string WrapXml(string xml, IRendererContext context)
     {
-        // if there is a pending group ID:
-        // - if there is a current group, prepend tail.
-        // - prepend head.
+        ArgumentNullException.ThrowIfNull(context);
+
+        string prefix = _pendingTail;
+        _pendingTail = "";
+
+        bool isOpen = _groupData != null;
         if (PendingGroupId != null)
         {
-            if (GroupOrdinal > 0 && !string.IsNullOrEmpty(GroupTailTemplate))
-            {
-                return TextTemplate.FillTemplate(
-                    GroupTailTemplate, context.Data) + xml;
-            }
             if (!string.IsNullOrEmpty(GroupHeadTemplate))
             {
-                return TextTemplate.FillTemplate(
-                    GroupHeadTemplate, context.Data) + xml;
+                prefix += TextTemplate.FillTemplate(
+                    GroupHeadTemplate, context.Data);
             }
+            PendingGroupId = null;
+            isOpen = true;
         }
-        return xml;
+        if (isOpen) _groupData = new Dictionary<string, object>(context.Data);
+
+        return prefix + xml;
     }
 }

@@ -1,5 +1,52 @@
 # History
 
+## Next
+
+- 2027-01-01: rendering configuration (`CadmusRenderingFactory`):
+  - 🐛 the components from `Proteus.Rendering` (e.g. the block linear filter, which splits lines), `Proteus.Text` (e.g. the replacer), and `Proteus.Text.Xml` are now always registered. Before this, they required a custom factory provider: without it, tree filters were silently skipped, so that lines were lost in the output. Existing custom providers still work.
+  - ⚠️ a component which cannot be found is now an error (`ComponentFactoryException`) rather than being ignored: this happens when its `Id` is missing or unknown, or when a key used in the options of another component is not defined. Configurations including such components were already losing part of their output. Disabled components can still be referenced, and requesting a key which is not in the configuration still returns null.
+  - 🐛 ⚠️ text filters are now applied in the order of their keys in `FilterKeys`, rather than in that of their definitions in `TextFilters`. This changes the output only when the two orders differ.
+- 2027-01-01: TEI stand-off export:
+  - 🐛 annotation layers are now exported. Before this, they were serialized without their fragments, so no file was created for them.
+  - 🐛 ⚠️ text and layers use the same identifiers, via the new `FragmentLinkTable` (from `CadmusRendererContext.GetFragmentLinks`). Each `seg` has a unique `xml:id` even when a segment is split at the end of a line.
+  - before being rendered, each fragment gets properties `_key`, `_target`, `_from`, and `_to`, so that any annotation layer can be linked to the text with just an XSLT script. The new composer option `TextUri` sets the URI of the text in these pointers (default: the name of the text file).
+  - ⚠️ layers without a renderer are ignored also in the text, which no more has `seg` elements without annotations.
+  - ⚠️ the default heads and tails provide full TEI documents, with a minimal header. Custom heads and tails are not affected.
+  - ⚠️ `TeiOffApparatusJsonRenderer`: the output is a `listApp` with one `app` per fragment, linked with `from` and `to`, and valid TEI. Its options are now `TeiOffApparatusJsonRendererOptions` (same properties, all of them having effect), whose default root element is `tei:listApp`.
+  - ⚠️ API: `MLJsonRenderer.AddTeiLocToElement` was replaced by `AddTextPointers`; `TeiAppHelper.BuildAppElement` now gets the text and has no more `addLoc`, while the new `BuildEmbeddedAppElement` gets the nodes to be replaced. New `CadmusTextTreeBuilder.BuildWithLayers`, and `ItemComposer.IsLayerIncluded`.
+  - characters not allowed in file names are replaced in the names of layer files.
+- 2027-01-01: TEI apparatus (both embedded and stand-off):
+  - 🐛 a fragment could get the text of another one when its layer had more than 10 (e.g. `@1` was confused with `@10`).
+  - 🐛 `ZeroVariantType` is no more added to `lem`.
+  - 🐛 ⚠️ `app` has only content allowed by TEI: a single `lem`, always coming first (any other accepted entry is a `rdg`; when there are none, `lem` is the first entry whose reading is equal to the base text, if any); `note` rather than `witDetail` for the annotation about an author; `note` (or `witDetail` with witnesses) rather than an empty `rdg` for an entry which is just a note.
+  - 🐛 ⚠️ embedded apparatus: when no entry is accepted or equal to the base text, a `lem` with the base text is added. Before this, the base text was lost.
+  - 🐛 ⚠️ embedded apparatus: an entry crossing the end of a line, or whose text is split by other layers, is now rendered once, with an `lb` in its `lem` for each line end. Before this, it was repeated.
+  - 🐛 ⚠️ the `rdg` of an addition before or after the text is now the full reading, i.e. text and addition (e.g. `et deliciae`), rather than the addition only, which meant a replacement. The new option `AdditionSeparator` sets their separator (default: a space). The same applies to the text of versions in parallel segmentation (`AppParallelTextTreeFilter`, with the same option), which lost the base text; accepted additions there are the base text itself.
+- 2027-01-01: TEI parallel segmentation (`TeiAppParallelTextTreeRenderer`):
+  - 🐛 ⚠️ the output now has witnesses, authors, lines, details and notes, and always has a `lem`. It is like that of the embedded apparatus, but the witnesses without a variant are added to `lem`, so that each `app` has all of them. New options: `Witnesses` and `NoImplicitWitnesses`; the witnesses of a single item can be set with context data `witnesses`.
+  - ⚠️ the `app-parallel` tree filter is no more required. Configurations including it still work, but its `WitReplacements` and `AuthReplacements` have no effect on the TEI output: set them in the renderer.
+- 2027-01-01: TEI apparatus renderers:
+  - new options `WitReplacements` and `AuthReplacements` in all of them.
+  - new base class `TeiAppTextTreeRenderer` for custom renderers with an embedded apparatus.
+  - ⚠️ an entry of type note which is not accepted is always rendered as a note, even if it has a value.
+- 2027-01-01: blank lines, empty texts, and groups of items:
+  - 🐛 ⚠️ `BlockLinearTextTreeFilter`: blank lines are no more lost, so that line numbers are right also after them. Each blank line is a node with an empty text and the `eol-tail` feature; this is true also for the first line, which before only set this feature in the root node.
+  - 🐛 an item with an empty text no more stops the export, nor the preview.
+  - 🐛 `GroupHeadTemplate` and `GroupTailTemplate` are now rendered. Before this, they had no effect.
+  - new methods with a default implementation in `ITextTreeRenderer<T>`: `OnGroupChanged`, and `RenderGroupTail`, which closes the current group. Custom composers closing their output in `Close` should call the new `ItemComposer.CloseGroup` before.
+  - item composers now call `Reset` on their text tree renderer when opening.
+- 2027-01-01: new option `LayerKeys` for item composers in the rendering configuration, to select the layers to export by their role ID, optionally preceded by their type ID. By default all the layers are included, as before. In code, this is property `LayerKeys` of `IItemComposer`, whose default implementation does not support any selection; it is implemented by `ItemComposer`.
+- 2027-01-01: CLI tool, `render` command:
+  - 🐛 ⚠️ the repository is now available to filters, so that the thesaurus and token extractor filters have effect also in exports, as in previews. Before this, they were silently skipped.
+  - warnings and errors logged by the composer are shown in the console, besides being written to the log file.
+- 2027-01-01: 🐛 ⚠️ `FlagRendererContextSupplier`: the `Off` mappings are now applied also to items without any flag. Before this, such items were ignored.
+- 2027-01-01: 🐛 `MergeLinearTextTreeFilter` and `ExportedSegment.MergeSegments`: features without a value no more raise an error, and the source tree is no more changed by merging.
+- 2027-01-01: plain text export:
+  - new renderer `TxtLinearTextTreeRenderer` (`it.vedph.text-tree-renderer.txt-linear`), so that plain text can be exported without any custom code.
+  - 🐛 ⚠️ `FSPlainTextItemComposer`: when grouping items, `TextTail` is now written at the end of each file, rather than only in the last one. Also, its placeholders refer to the last item of the file; before this, they were empty.
+  - 🐛 `FSPlainTextItemComposer`: characters not allowed in file names are replaced in group IDs; a file is no more overwritten when its group is found again, or when two groups have the same file name; the composer can be used for more than one session.
+- 2027-01-01: 🐛 `FrDecoration` in `XsltJsonRenderer` now has effect also without JSON expressions.
+
 ## 18.2.1
 
 - 2026-12-27: updated packages.

@@ -4,13 +4,20 @@ using Fusi.Tools.Data;
 using Proteus.Core.Text;
 using Proteus.Rendering;
 using System;
-using System.Text;
+using System.Collections.Generic;
+using System.Linq;
 using System.Xml.Linq;
 
 namespace Cadmus.Export.ML.Renderers;
 
 /// <summary>
-/// TEI app element rendition helper.
+/// TEI app element rendition helper. This ensures that <c>app</c> has only
+/// the content allowed by the TEI schema: a single <c>lem</c> before any other
+/// element, whatever the order of entries, any other accepted entry being a
+/// <c>rdg</c> (when no entry is accepted, <c>lem</c> is the one equal to the
+/// base text, if any); <c>note</c> rather than <c>witDetail</c> for the note of an
+/// author; and just a note, rather than an empty <c>rdg</c>, for an entry being
+/// just a note.
 /// </summary>
 /// <remarks>
 /// Initializes a new instance of the <see cref="TeiAppHelper"/> class.
@@ -35,6 +42,25 @@ public class TeiAppHelper(XmlTextTreeRendererOptions options)
     /// rather than as a sibling (which is the recommended option).
     /// </summary>
     public bool WitDetailAsChild { get; set; }
+
+    /// <summary>
+    /// The separator between the text and an addition before or after it.
+    /// The default is a space; use null or empty for none.
+    /// </summary>
+    public string? AdditionSeparator { get; set; } =
+        ApparatusReading.DEFAULT_SEPARATOR;
+
+    /// <summary>
+    /// The optional replacements for the identifiers of witnesses. A witness
+    /// with an empty replacement is ignored.
+    /// </summary>
+    public IDictionary<string, string>? WitReplacements { get; set; }
+
+    /// <summary>
+    /// The optional replacements for the identifiers of authors. An author
+    /// with an empty replacement is ignored.
+    /// </summary>
+    public IDictionary<string, string>? AuthReplacements { get; set; }
 
     /// <summary>
     /// Configures the specified context.
@@ -62,7 +88,8 @@ public class TeiAppHelper(XmlTextTreeRendererOptions options)
         string sourceId, string detail, XElement lemOrRdg)
     {
         // witDetail
-        XElement witDetail = new(NamespaceOptions.TEI + "witDetail", detail);
+        XElement witDetail = new(NamespaceOptions.TEI +
+            (attrName == "resp" ? "note" : "witDetail"), detail);
         if (WitDetailAsChild) lemOrRdg.Add(witDetail);
         else lemOrRdg.Parent!.Add(witDetail);
 
@@ -78,72 +105,224 @@ public class TeiAppHelper(XmlTextTreeRendererOptions options)
             witDetail.SetAttributeValue(attrName, $"#{witOrResp}");
     }
 
-    private void AddWitOrResp(string sourceId, ApparatusEntry entry,
-        XElement lemOrRdg)
+    /// <summary>
+    /// Creates a new helper with the specified options.
+    /// </summary>
+    /// <param name="options">The options.</param>
+    /// <returns>The helper.</returns>
+    /// <exception cref="ArgumentNullException">options</exception>
+    public static TeiAppHelper Create(AppLinearTextTreeRendererOptions options)
     {
-        StringBuilder wit = new();
-        StringBuilder resp = new();
+        ArgumentNullException.ThrowIfNull(options);
 
-        foreach (AnnotatedValue av in entry.Witnesses)
+        return new TeiAppHelper(options)
         {
-            if (wit.Length > 0) wit.Append(' ');
-            wit.Append('#').Append(av.Value);
-            if (!string.IsNullOrEmpty(av.Note))
-                AddWitDetail("wit", av.Value, sourceId, av.Note, lemOrRdg);
-        }
-
-        foreach (LocAnnotatedValue lav in entry.Authors)
-        {
-            if (resp.Length > 0) resp.Append(' ');
-            resp.Append('#').Append(lav.Value);
-            if (!string.IsNullOrEmpty(lav.Note))
-                AddWitDetail("resp", lav.Value, sourceId, lav.Note, lemOrRdg);
-        }
-
-        if (wit.Length > 0)
-            lemOrRdg.SetAttributeValue("wit", wit.ToString());
-        if (resp.Length > 0)
-            lemOrRdg.SetAttributeValue("resp", resp.ToString());
+            NoNAttribute = options.NoNAttribute,
+            WitDetailAsChild = options.WitDetailAsChild,
+            AdditionSeparator = options.AdditionSeparator,
+            WitReplacements = options.WitReplacements,
+            AuthReplacements = options.AuthReplacements
+        };
     }
 
     /// <summary>
-    /// Builds the <c>app</c> element from the specified apparatus fragment.
+    /// Determines whether the specified entry is a reading of the text,
+    /// either accepted or not, rather than just a note about it.
     /// </summary>
-    /// <param name="textPartId">The text part identifier.</param>
+    /// <param name="entry">The entry.</param>
+    /// <returns>True if it is a reading.</returns>
+    /// <exception cref="ArgumentNullException">entry</exception>
+    public static bool IsReading(ApparatusEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return entry.IsAccepted || entry.Type != ApparatusEntryType.Note;
+    }
+
+    private static string? Resolve(string? id,
+        IDictionary<string, string>? replacements) =>
+        id != null && replacements?.TryGetValue(id, out string? value) == true
+            ? value : id;
+
+    /// <summary>
+    /// Gets the distinct identifiers of the specified witnesses, after
+    /// applying <see cref="WitReplacements"/>.
+    /// </summary>
+    /// <param name="ids">The source identifiers.</param>
+    /// <returns>The identifiers.</returns>
+    /// <exception cref="ArgumentNullException">ids</exception>
+    public IEnumerable<string> ResolveWitnesses(IEnumerable<string?> ids)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        return ids.Select(id => Resolve(id, WitReplacements))
+            .Where(id => !string.IsNullOrEmpty(id)).Distinct()!;
+    }
+
+    /// <summary>
+    /// Joins the specified identifiers into a list of pointers separated by
+    /// spaces. Null or empty identifiers are ignored.
+    /// </summary>
+    /// <param name="ids">The identifiers.</param>
+    /// <returns>The pointers, empty if none.</returns>
+    public static string JoinPointers(IEnumerable<string?> ids) =>
+        string.Join(" ", ids.Where(id => !string.IsNullOrEmpty(id))
+            .Select(id => "#" + id));
+
+    private XElement BuildNoteElement(ApparatusEntry entry, int entryIndex)
+    {
+        // witDetail requires @wit, so use it only for witnesses
+        string wit = JoinPointers(
+            ResolveWitnesses(entry.Witnesses.Select(w => w.Value)));
+        string resp = JoinPointers(entry.Authors
+            .Select(a => Resolve(a.Value, AuthReplacements)).Distinct());
+
+        XElement note = new(NamespaceOptions.TEI +
+            (wit.Length > 0 ? "witDetail" : "note"),
+            string.IsNullOrEmpty(entry.Note) ? entry.Value : entry.Note);
+        if (!NoNAttribute) note.SetAttributeValue("n", entryIndex + 1);
+        if (!string.IsNullOrEmpty(entry.Tag))
+            note.SetAttributeValue("type", entry.Tag);
+        if (wit.Length > 0) note.SetAttributeValue("wit", wit);
+        if (resp.Length > 0) note.SetAttributeValue("resp", resp);
+
+        foreach (string? detail in entry.Witnesses.Select(w => w.Note)
+            .Concat(entry.Authors.Select(a => a.Note))
+            .Where(n => !string.IsNullOrEmpty(n)))
+        {
+            note.Add($" ({detail})");
+        }
+        return note;
+    }
+
+    private void AddWitOrResp(string sourceId, ApparatusEntry entry,
+        XElement lemOrRdg)
+    {
+        List<string> wit = [];
+        foreach (AnnotatedValue av in entry.Witnesses)
+        {
+            string? id = Resolve(av.Value, WitReplacements);
+            if (string.IsNullOrEmpty(id)) continue;
+
+            if (!wit.Contains(id)) wit.Add(id);
+            if (!string.IsNullOrEmpty(av.Note))
+                AddWitDetail("wit", id, sourceId, av.Note, lemOrRdg);
+        }
+
+        List<string> resp = [];
+        foreach (LocAnnotatedValue lav in entry.Authors)
+        {
+            string? id = Resolve(lav.Value, AuthReplacements);
+            if (string.IsNullOrEmpty(id)) continue;
+
+            if (!resp.Contains(id)) resp.Add(id);
+            if (!string.IsNullOrEmpty(lav.Note))
+                AddWitDetail("resp", id, sourceId, lav.Note, lemOrRdg);
+        }
+
+        if (wit.Count > 0)
+            lemOrRdg.SetAttributeValue("wit", JoinPointers(wit));
+        if (resp.Count > 0)
+            lemOrRdg.SetAttributeValue("resp", JoinPointers(resp));
+    }
+
+    /// <summary>
+    /// Builds the <c>app</c> element to be embedded in the text in place of
+    /// the specified nodes. As it replaces them, the element always has a
+    /// <c>lem</c> with their text, even when there is no accepted entry; and
+    /// each end of line in this text is marked with <c>lb</c>.
+    /// </summary>
+    /// <param name="partId">The identifier of the part, used to build unique
+    /// identifiers for the elements which need it.</param>
     /// <param name="fragment">The apparatus fragment</param>
     /// <param name="frIndex">Index of the fragment in its layer part.</param>
-    /// <param name="addLoc">True to add location to the app element (usually
-    /// for standoff).</param>
+    /// <param name="nodes">The nodes linked to the fragment.</param>
+    /// <param name="lineNumber">The number of the line of the first node.
+    /// </param>
     /// <param name="zeroVarType">The value for the type attribute to add to
     /// <c>rdg</c> elements for zero-variants, i.e. variants with no text
     /// meaning an omission. If null, no attribute will be added.</param>
     /// <returns>The element built.</returns>
-    /// <exception cref="ArgumentNullException">textPartId or fr</exception>
-    public XElement? BuildAppElement(string textPartId,
-        ApparatusLayerFragment fragment, int frIndex, bool addLoc,
+    /// <exception cref="ArgumentNullException">partId, fragment or nodes
+    /// </exception>
+    public XElement BuildEmbeddedAppElement(string partId,
+        ApparatusLayerFragment fragment, int frIndex,
+        IList<TreeNode<ExportedSegment>> nodes, int lineNumber,
         string? zeroVarType = null)
     {
-        ArgumentNullException.ThrowIfNull(textPartId);
+        ArgumentNullException.ThrowIfNull(partId);
         ArgumentNullException.ThrowIfNull(fragment);
+        ArgumentNullException.ThrowIfNull(nodes);
 
-        EnsureConfigured();
-
-        // calculate the apparatus fragment ID prefix
-        // (like "it.vedph.token-text-layer:fr.it.vedph.comment@INDEX")
-        string prefix = CadmusTextTreeBuilder.GetFragmentPrefixFor(
-            new TokenTextLayerPart<ApparatusLayerFragment>()) + frIndex;
-
-        // find first and last nodes having a fragment ID starting with prefix
-        var bounds = MLJsonRenderer.FindFragmentBounds(prefix, _tree!);
-        if (bounds == null) return null;
-
-        // collect text from nodes
-        StringBuilder text = new();
-        bounds.Value.First.Traverse(node =>
+        // the lemma is the text with its line ends
+        List<object> lemma = [];
+        for (int i = 0; i < nodes.Count; i++)
         {
-            if (node.Data != null) text.Append(node.Data.Text);
-            return node != bounds.Value.Last;
-        });
+            lemma.Add(nodes[i].Data?.Text ?? "");
+            if (i + 1 < nodes.Count && nodes[i].Data?.HasFeature(
+                ExportedSegment.F_EOL_TAIL) == true)
+            {
+                XElement lb = new(NamespaceOptions.TEI + "lb");
+                lineNumber++;
+                if (!NoNAttribute) lb.SetAttributeValue("n", lineNumber);
+                lemma.Add(lb);
+            }
+        }
+
+        XElement app = BuildAppElement(partId, fragment, frIndex,
+            FragmentLinkTable.JoinText(nodes), lemma, zeroVarType);
+
+        // never lose the base text
+        if (app.Element(NamespaceOptions.TEI + "lem") == null)
+            app.AddFirst(new XElement(NamespaceOptions.TEI + "lem", lemma));
+
+        return app;
+    }
+
+    /// <summary>
+    /// Builds the <c>app</c> element from the specified apparatus fragment,
+    /// linked to the specified text.
+    /// </summary>
+    /// <param name="partId">The identifier of the part, used to build unique
+    /// identifiers for the elements which need it.</param>
+    /// <param name="fragment">The apparatus fragment</param>
+    /// <param name="frIndex">Index of the fragment in its layer part.</param>
+    /// <param name="text">The text linked to the fragment.</param>
+    /// <param name="zeroVarType">The value for the type attribute to add to
+    /// <c>rdg</c> elements for zero-variants, i.e. variants with no text
+    /// meaning an omission. If null, no attribute will be added.</param>
+    /// <returns>The element built.</returns>
+    /// <exception cref="ArgumentNullException">partId, fragment or text
+    /// </exception>
+    public XElement BuildAppElement(string partId,
+        ApparatusLayerFragment fragment, int frIndex, string text,
+        string? zeroVarType)
+    {
+        ArgumentNullException.ThrowIfNull(partId);
+        ArgumentNullException.ThrowIfNull(fragment);
+        ArgumentNullException.ThrowIfNull(text);
+
+        return BuildAppElement(partId, fragment, frIndex, text, text,
+            zeroVarType);
+    }
+
+    /// <summary>
+    /// Finds the index of the entry to be rendered as <c>lem</c>: this is the
+    /// first accepted entry, or, when there is none, the first entry whose
+    /// reading is equal to the base text.
+    /// </summary>
+    private int FindLemmaIndex(ApparatusLayerFragment fragment, string text)
+    {
+        int index = fragment.Entries.FindIndex(e => e.IsAccepted);
+        return index == -1 && text.Length > 0
+            ? fragment.Entries.FindIndex(e => IsReading(e) &&
+                ApparatusReading.Get(e, text, AdditionSeparator) == text)
+            : index;
+    }
+
+    private XElement BuildAppElement(string partId,
+        ApparatusLayerFragment fragment, int frIndex, string text,
+        object lemma, string? zeroVarType)
+    {
+        EnsureConfigured();
 
         // app @n="FRINDEX+1"
         XElement app = new(NamespaceOptions.TEI + "app");
@@ -154,28 +333,37 @@ public class TeiAppHelper(XmlTextTreeRendererOptions options)
         if (!string.IsNullOrEmpty(fragment.Tag))
             app.SetAttributeValue("type", fragment.Tag);
 
-        // app @loc="segID" or loc @spanFrom/spanTo
-        if (addLoc)
-        {
-            MLJsonRenderer.AddTeiLocToElement(
-                bounds.Value.First, bounds.Value.Last, app, _context!);
-        }
+        // only one entry is lem, and comes before the others
+        int lemIndex = FindLemmaIndex(fragment, text);
+        IEnumerable<int> indexes = Enumerable.Range(0, fragment.Entries.Count);
+        if (lemIndex > 0) indexes = indexes.OrderBy(i => i != lemIndex);
 
         // for each entry
-        int entryIndex = 0;
-        foreach (ApparatusEntry entry in fragment.Entries)
+        foreach (int entryIndex in indexes)
         {
+            ApparatusEntry entry = fragment.Entries[entryIndex];
+
+            // a note is not a reading
+            if (!IsReading(entry))
+            {
+                app.Add(BuildNoteElement(entry, entryIndex));
+                continue;
+            }
+
             // if it has a variant render rdg, else render lem
-            XElement lemOrRdg = entry.IsAccepted
-                ? new(NamespaceOptions.TEI + "lem", text.ToString())
-                : new(NamespaceOptions.TEI + "rdg", entry.Value);
+            XElement lemOrRdg = new(NamespaceOptions.TEI +
+                (entryIndex == lemIndex ? "lem" : "rdg"),
+                entry.IsAccepted || entryIndex == lemIndex
+                    ? lemma
+                    : ApparatusReading.Get(entry, text, AdditionSeparator));
 
             // add @type if tag
             if (!string.IsNullOrEmpty(entry.Tag))
                 lemOrRdg.SetAttributeValue("type", entry.Tag);
 
             // add @type if zero variant
-            if (zeroVarType != null && (string.IsNullOrEmpty(entry.Value)))
+            if (zeroVarType != null && !entry.IsAccepted &&
+                string.IsNullOrEmpty(entry.Value))
             {
                 string? type = lemOrRdg.Attribute("type")?.Value;
                 if (type != null)
@@ -201,10 +389,8 @@ public class TeiAppHelper(XmlTextTreeRendererOptions options)
             }
 
             // rdg or lem/@wit or @resp
-            AddWitOrResp($"{textPartId}/{frIndex}.{entryIndex}", entry,
+            AddWitOrResp($"{partId}/{frIndex}.{entryIndex}", entry,
                 lemOrRdg);
-
-            entryIndex++;
         }
 
         return app;

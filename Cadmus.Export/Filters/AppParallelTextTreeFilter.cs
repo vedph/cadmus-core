@@ -144,6 +144,23 @@ public sealed class AppParallelTextTreeFilter : ITextTreeFilter,
         });
     }
 
+    private string GetVersionText(ApparatusEntry entry, string text)
+    {
+        bool isAddition = entry.Type is ApparatusEntryType.AdditionBefore
+            or ApparatusEntryType.AdditionAfter;
+
+        // the base text already has the accepted additions
+        if (entry.Type == ApparatusEntryType.Note ||
+            (isAddition && entry.IsAccepted))
+        {
+            return text;
+        }
+
+        return ApparatusReading.Get(entry, text, _options != null
+            ? _options.AdditionSeparator
+            : ApparatusReading.DEFAULT_SEPARATOR) ?? "";
+    }
+
     private TreeNode<ExportedSegment> BuildVersionTree(TreeNode<ExportedSegment> tree,
         TokenTextLayerPart<ApparatusLayerFragment> part, string prefix,
         string tag, bool author)
@@ -178,8 +195,7 @@ public sealed class AppParallelTextTreeFilter : ITextTreeFilter,
                 ApparatusEntry? entry = FindEntryBySource(fragment, tag, author);
                 if (entry != null)
                 {
-                    string text = entry.Type == ApparatusEntryType.Note
-                        ? node.Data!.Text! : entry.Value ?? "";
+                    string text = GetVersionText(entry, node.Data!.Text!);
 
                     child = new(
                         new ExportedSegment(text,
@@ -295,4 +311,12 @@ public class AppParallelTextTreeFilterOptions
     /// maximum two.
     /// </summary>
     public bool IsBinary { get; set; }
+
+    /// <summary>
+    /// Gets or sets the separator between the text and an addition before or
+    /// after it, as the reading of an addition includes both. The default is
+    /// a space; set it to an empty string when additions are parts of words.
+    /// </summary>
+    public string? AdditionSeparator { get; set; } =
+        ApparatusReading.DEFAULT_SEPARATOR;
 }

@@ -1,4 +1,5 @@
-﻿using Fusi.Tools.Configuration;
+﻿using Cadmus.Core;
+using Fusi.Tools.Configuration;
 using System;
 using System.IO;
 using System.Text;
@@ -60,6 +61,8 @@ public sealed class FSTeiItemComposer : TeiItemComposer, IItemComposer,
     public override void Close()
     {
         if (Output == null) return;
+
+        CloseGroup(PartBase.BASE_TEXT_ROLE_ID);
 
         foreach (var p in Output.Writers)
         {

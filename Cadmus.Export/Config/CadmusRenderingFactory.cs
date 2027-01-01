@@ -1,10 +1,14 @@
-﻿using Cadmus.Export.Renderers;
+﻿using Cadmus.Core;
+using Cadmus.Export.Renderers;
 using Fusi.Tools.Configuration;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Proteus.Core.Text;
 using Proteus.Rendering;
+using Proteus.Rendering.Filters;
+using Proteus.Text.Filters;
+using Proteus.Text.Xml;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -72,7 +76,8 @@ namespace Cadmus.Export.Config;
 /// an argument for UI which process data export. Each composer can have
 /// among its options a <c>TextPartFlattenerKey</c>, a <c>TextTreeFilterKeys</c>,
 /// a <c>TextBlockRendererKey</c> and a <c>JsonRendererKeys</c>, referencing
-/// the corresponding components by their key.</description>
+/// the corresponding components by their key. Also, <c>LayerKeys</c> can list
+/// the role IDs of the layers to include in the output.</description>
 /// </item>
 /// <item>
 /// <term><c>ItemIdCollector</c></term>
@@ -80,6 +85,13 @@ namespace Cadmus.Export.Config;
 /// the component ID, and eventual options.</description>
 /// </item>
 /// </list>
+/// <para>A component which cannot be found is an error
+/// (<see cref="ComponentFactoryException"/>), both when its ID does not belong
+/// to any of the registered assemblies, and when its key is referenced by
+/// another component but it is not defined in the configuration. Instead,
+/// requesting a component with a key which is not in the configuration just
+/// returns null; and references to filters, suppliers, and flatteners which
+/// were disabled (<c>IsDisabled</c>) are ignored.</para>
 /// </remarks>
 /// <remarks>
 /// Initializes a new instance of the <see cref="CadmusRenderingFactory" />
@@ -127,7 +139,10 @@ public class CadmusRenderingFactory(IHost host) : ComponentFactory(host)
 
     /// <summary>
     /// Configures the container services to use components from
-    /// <c>Pythia.Core</c>.
+    /// <c>Cadmus.Export</c>, <c>Proteus.Rendering</c>, <c>Proteus.Text</c>,
+    /// <c>Proteus.Text.Xml</c>, and the additional assemblies if any.
+    /// When more components have the same tag, those from <c>Cadmus.Export</c>
+    /// come first, followed by those from the additional assemblies.
     /// </summary>
     /// <param name="services">The services.</param>
     /// <param name="additionalAssemblies">The optional additional
@@ -146,6 +161,19 @@ public class CadmusRenderingFactory(IHost host) : ComponentFactory(host)
         ];
         if (additionalAssemblies?.Length > 0)
             assemblies = [.. assemblies, .. additionalAssemblies];
+
+        // generic filters come last, so that they never replace a component
+        // from the additional assemblies. An assembly might have been
+        // explicitly added too, so ensure that it is used once
+        assemblies = [.. assemblies.Concat(
+        [
+            // Proteus.Rendering
+            typeof(BlockLinearTextTreeFilter).Assembly,
+            // Proteus.Text
+            typeof(ReplacerFilter).Assembly,
+            // Proteus.Text.Xml
+            typeof(XslTransformFilter).Assembly
+        ]).Distinct()];
 
         // register the components for the specified interfaces
         // from all the assemblies
@@ -207,15 +235,130 @@ public class CadmusRenderingFactory(IHost host) : ComponentFactory(host)
     public HashSet<string> GetComposerKeys()
         => CollectKeys("ItemComposers");
 
-    private List<ITextFilter> GetTextFilters(string path)
+    private List<ComponentFactoryConfigEntry> GetEntries(
+        string collectionPath, string key) =>
+        [.. ComponentFactoryConfigEntry.ReadComponentEntries(
+            Configuration, collectionPath)
+            .Where(e => e.Keys?.Contains(key) == true)];
+
+    /// <summary>
+    /// Creates the component defined by the specified configuration entry.
+    /// </summary>
+    /// <typeparam name="T">The component's type.</typeparam>
+    /// <param name="entry">The entry.</param>
+    /// <param name="collectionPath">The path of the entry's section.</param>
+    /// <param name="key">The entry's key.</param>
+    /// <returns>Component.</returns>
+    /// <exception cref="ComponentFactoryException">component not found
+    /// </exception>
+    private T CreateComponent<T>(ComponentFactoryConfigEntry entry,
+        string collectionPath, string key) where T : class
     {
-        IConfigurationSection filterKeys = Configuration.GetSection(path);
-        if (filterKeys.Exists())
+        if (string.IsNullOrEmpty(entry.Tag))
         {
-            string[] keys = filterKeys.Get<string[]>() ?? [];
-            return [.. GetTextFilters(keys)];
+            throw new ComponentFactoryException(
+                $"No Id for the component with key \"{key}\" in " +
+                $"{collectionPath}");
         }
-        return [];
+
+        return GetComponent<T>(entry.Tag, entry.OptionsPath)
+            ?? throw new ComponentFactoryException(
+                $"Component \"{entry.Tag}\" with key \"{key}\" in " +
+                $"{collectionPath} not found: check its Id, or add its " +
+                "assembly to those used by the rendering factory");
+    }
+
+    /// <summary>
+    /// Gets the first enabled component with the specified key.
+    /// </summary>
+    /// <typeparam name="T">The component's type.</typeparam>
+    /// <param name="collectionPath">The path of the section.</param>
+    /// <param name="key">The key.</param>
+    /// <returns>Component, or null if the key is not in the configuration
+    /// or its component is disabled.</returns>
+    /// <exception cref="ComponentFactoryException">component not found
+    /// </exception>
+    private T? GetComponentByKey<T>(string collectionPath, string key)
+        where T : class
+    {
+        ComponentFactoryConfigEntry? entry = GetEntries(collectionPath, key)
+            .Find(e => !e.IsDisabled);
+        return entry == null
+            ? null : CreateComponent<T>(entry, collectionPath, key);
+    }
+
+    /// <summary>
+    /// Gets the keys listed in the specified option, ensuring that each of
+    /// them is defined in the section it refers to.
+    /// </summary>
+    /// <param name="optionsPath">The path to the options of the component
+    /// with the references, or null if it has no options.</param>
+    /// <param name="name">The option's name.</param>
+    /// <param name="collectionPath">The path of the section the keys refer
+    /// to.</param>
+    /// <returns>Keys.</returns>
+    /// <exception cref="ComponentFactoryException">key not defined</exception>
+    private string[] GetReferences(string? optionsPath, string name,
+        string collectionPath)
+    {
+        if (optionsPath == null) return [];
+
+        string path = $"{optionsPath}:{name}";
+        IConfigurationSection section = Configuration.GetSection(path);
+        if (!section.Exists()) return [];
+
+        // a single string is used for options with a single key
+        string[] keys = string.IsNullOrEmpty(section.Value)
+            ? section.Get<string[]>() ?? [] : [section.Value];
+
+        foreach (string key in keys)
+        {
+            if (GetEntries(collectionPath, key).Count == 0)
+            {
+                throw new ComponentFactoryException(
+                    $"Key \"{key}\" referenced by {path} not found in " +
+                    collectionPath);
+            }
+        }
+        return keys;
+    }
+
+    /// <summary>
+    /// Gets the keys of the layers selected by the options of a composer.
+    /// </summary>
+    /// <param name="optionsPath">The path to the options of the composer,
+    /// or null if it has no options.</param>
+    /// <returns>Keys, or null when there is no selection. An empty array
+    /// selects no layer at all.</returns>
+    /// <exception cref="ComponentFactoryException">invalid key</exception>
+    private HashSet<string>? GetLayerKeys(string? optionsPath)
+    {
+        if (optionsPath == null) return null;
+
+        string path = $"{optionsPath}:LayerKeys";
+        IConfigurationSection section = Configuration.GetSection(path);
+
+        HashSet<string> keys;
+        if (section.GetChildren().Any())
+            keys = [.. section.GetChildren().Select(c => c.Value ?? "")];
+        else if (section.Value == null)
+            return null;
+        else
+            keys = section.Value.Length == 0 ? [] : [section.Value];
+
+        // a key is a role ID, optionally preceded by type ID and :
+        string? invalid = keys.FirstOrDefault(k =>
+            !k.StartsWith(PartBase.FR_PREFIX, StringComparison.Ordinal) &&
+            !k.Contains(CadmusPreviewer.RENDERER_KEY_SEPARATOR +
+                PartBase.FR_PREFIX, StringComparison.Ordinal));
+        if (invalid != null)
+        {
+            throw new ComponentFactoryException(
+                $"Invalid key \"{invalid}\" in {path}: expected the role ID " +
+                $"of a layer, starting with \"{PartBase.FR_PREFIX}\", " +
+                "optionally preceded by its type ID and a colon");
+        }
+        return keys;
     }
 
     /// <summary>
@@ -223,11 +366,11 @@ public class CadmusRenderingFactory(IHost host) : ComponentFactory(host)
     /// </summary>
     /// <param name="key">The key.</param>
     /// <returns>The supplier or null if not found.</returns>
+    /// <exception cref="ComponentFactoryException">component not found, or
+    /// referenced by a key which is not defined</exception>
     public ICadmusRendererContextSupplier? GetRendererContextSupplier(string key)
-    {
-        return GetComponents<ICadmusRendererContextSupplier>("ContextSuppliers",
-            null, [key]).FirstOrDefault();
-    }
+        => GetComponentByKey<ICadmusRendererContextSupplier>(
+            "ContextSuppliers", key);
 
     /// <summary>
     /// Gets the JSON renderer with the specified key. The renderer can
@@ -235,23 +378,20 @@ public class CadmusRenderingFactory(IHost host) : ComponentFactory(host)
     /// </summary>
     /// <param name="key">The key of the requested renderer.</param>
     /// <returns>Renderer or null if not found.</returns>
+    /// <exception cref="ComponentFactoryException">component not found, or
+    /// referenced by a key which is not defined</exception>
     public IJsonRenderer? GetJsonRenderer(string key)
     {
-        IList<ComponentFactoryConfigEntry> entries =
-            ComponentFactoryConfigEntry.ReadComponentEntries(
-            Configuration, "JsonRenderers");
-
         ComponentFactoryConfigEntry? entry =
-            entries.FirstOrDefault(e => e.Keys?.Contains(key) == true);
+            GetEntries("JsonRenderers", key).FirstOrDefault();
         if (entry == null) return null;
 
-        IJsonRenderer? renderer = GetComponent<IJsonRenderer>(
-            entry.Tag!, entry.OptionsPath);
-        if (renderer == null) return null;
+        IJsonRenderer renderer = CreateComponent<IJsonRenderer>(
+            entry, "JsonRenderers", key);
 
         // add filters if specified in Options:FilterKeys
-        foreach (ITextFilter filter in GetTextFilters(
-            entry.OptionsPath + ":FilterKeys"))
+        foreach (ITextFilter filter in GetTextFilters(GetReferences(
+            entry.OptionsPath, "FilterKeys", "TextFilters")))
         {
             renderer.Filters.Add(filter);
         }
@@ -264,23 +404,21 @@ public class CadmusRenderingFactory(IHost host) : ComponentFactory(host)
     /// </summary>
     /// <param name="key">The key of the requested renderer.</param>
     /// <returns>Renderer or null if not found.</returns>
+    /// <exception cref="ComponentFactoryException">component not found, or
+    /// referenced by a key which is not defined</exception>
     public ICadmusTextTreeRenderer? GetTextTreeRenderer(string key)
     {
-        IList<ComponentFactoryConfigEntry> entries =
-            ComponentFactoryConfigEntry.ReadComponentEntries(
-            Configuration, "TextTreeRenderers");
-
         ComponentFactoryConfigEntry? entry =
-            entries.FirstOrDefault(e => e.Keys?.Contains(key) == true);
+            GetEntries("TextTreeRenderers", key).FirstOrDefault();
         if (entry == null) return null;
 
-        ICadmusTextTreeRenderer? renderer = GetComponent<ICadmusTextTreeRenderer>
-            (entry.Tag!, entry.OptionsPath);
-        if (renderer == null) return null;
+        ICadmusTextTreeRenderer renderer =
+            CreateComponent<ICadmusTextTreeRenderer>(
+                entry, "TextTreeRenderers", key);
 
         // add filters if specified in Options:FilterKeys
-        renderer.Filters.AddRange(GetTextFilters(
-            entry.OptionsPath + ":FilterKeys"));
+        renderer.Filters.AddRange(GetTextFilters(GetReferences(
+            entry.OptionsPath, "FilterKeys", "TextFilters")));
 
         return renderer;
     }
@@ -290,114 +428,119 @@ public class CadmusRenderingFactory(IHost host) : ComponentFactory(host)
     /// </summary>
     /// <param name="key">The key of the requested flattener.</param>
     /// <returns>Flattener or null if not found.</returns>
-    public ITextPartFlattener? GetTextPartFlattener(string key)
-    {
-        return GetComponents<ITextPartFlattener>("TextPartFlatteners",
-            null, [key]).FirstOrDefault();
-    }
+    /// <exception cref="ComponentFactoryException">component not found, or
+    /// referenced by a key which is not defined</exception>
+    public ITextPartFlattener? GetTextPartFlattener(string key) =>
+        GetComponentByKey<ITextPartFlattener>("TextPartFlatteners", key);
 
     /// <summary>
     /// Gets the text tree filter with the specified key.
     /// </summary>
     /// <param name="key">The key.</param>
     /// <returns>Filter or null if not found.</returns>
-    public ITextTreeFilter? GetTextTreeFilter(string key)
-    {
-        return GetComponents<ITextTreeFilter>("TextTreeFilters",
-            null, [key]).FirstOrDefault();
-    }
+    /// <exception cref="ComponentFactoryException">component not found, or
+    /// referenced by a key which is not defined</exception>
+    public ITextTreeFilter? GetTextTreeFilter(string key) =>
+        GetComponentByKey<ITextTreeFilter>("TextTreeFilters", key);
 
     /// <summary>
-    /// Gets the text filters matching any of the specified keys.
-    /// Filters are listed under section <c>TextFilters</c>, each with
+    /// Gets the text filters with the specified keys, in the order of these
+    /// keys. Filters are listed under section <c>TextFilters</c>, each with
     /// one or more keys.
     /// Then, these keys are used to include post-rendition filters by
     /// listing one or more of them in the <c>FilterKeys</c> option,
     /// an array of strings.
     /// </summary>
-    /// <param name="keys">The desired keys.</param>
-    /// <returns>Dictionary with keys and filters.</returns>
-    public IList<ITextFilter> GetTextFilters(IList<string> keys) =>
-        GetRequiredComponents<ITextFilter>("TextFilters", null, keys);
+    /// <param name="keys">The desired keys. Keys which are not in the
+    /// configuration are ignored.</param>
+    /// <returns>Filters. When more filters have the same key, they are in the
+    /// order of the configuration; and a filter with more keys is included
+    /// only once.</returns>
+    /// <exception cref="ArgumentNullException">keys</exception>
+    /// <exception cref="ComponentFactoryException">component not found
+    /// </exception>
+    public IList<ITextFilter> GetTextFilters(IList<string> keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+
+        List<ITextFilter> filters = [];
+        HashSet<int> indexes = [];
+        foreach (string key in keys)
+        {
+            foreach (ComponentFactoryConfigEntry entry in
+                GetEntries("TextFilters", key)
+                .Where(e => !e.IsDisabled && indexes.Add(e.Index)))
+            {
+                filters.Add(CreateComponent<ITextFilter>(
+                    entry, "TextFilters", key));
+            }
+        }
+        return filters;
+    }
 
     /// <summary>
     /// Gets an item composer by key.
     /// </summary>
     /// <param name="key">The key.</param>
-    /// <returns>Composer or null.</returns>
+    /// <returns>Composer or null if not found.</returns>
+    /// <exception cref="ComponentFactoryException">component not found, or
+    /// referenced by a key which is not defined</exception>
     /// <exception cref="ArgumentNullException">key</exception>
     public IItemComposer? GetComposer(string key)
     {
         ArgumentNullException.ThrowIfNull(key);
 
         // ItemComposers: match by key
-        IList<ComponentFactoryConfigEntry> entries =
-            ComponentFactoryConfigEntry.ReadComponentEntries(
-            Configuration, "ItemComposers");
-
         ComponentFactoryConfigEntry? entry =
-            entries.FirstOrDefault(e => e.Keys?.Contains(key) == true);
+            GetEntries("ItemComposers", key).FirstOrDefault();
         if (entry == null) return null;
 
         // instantiate composer
-        IItemComposer? composer = GetComponent<IItemComposer>(
-            entry.Tag!, entry.OptionsPath);
-        if (composer == null) return null;
+        IItemComposer composer = CreateComponent<IItemComposer>(
+            entry, "ItemComposers", key);
 
         // add renderer context suppliers if specified in Options:ContextSupplierKeys
-        IConfigurationSection section = Configuration.GetSection(
-            entry.OptionsPath + ":ContextSupplierKeys");
-        if (section.Exists())
+        foreach (string sKey in GetReferences(entry.OptionsPath,
+            "ContextSupplierKeys", "ContextSuppliers"))
         {
-            foreach (string sKey in section.Get<string[]>()!)
-            {
-                ICadmusRendererContextSupplier? supplier =
-                    GetRendererContextSupplier(sKey);
-                if (supplier != null) composer.ContextSuppliers.Add(supplier);
-            }
+            ICadmusRendererContextSupplier? supplier =
+                GetRendererContextSupplier(sKey);
+            if (supplier != null) composer.ContextSuppliers.Add(supplier);
         }
 
         // add text part flattener if specified in Options:TextPartFlattenerKey
-        section = Configuration.GetSection(
-            entry.OptionsPath + ":TextPartFlattenerKey");
-        if (section.Exists())
+        foreach (string cKey in GetReferences(entry.OptionsPath,
+            "TextPartFlattenerKey", "TextPartFlatteners"))
         {
-            string cKey = section.Get<string>()!;
             composer.TextPartFlattener = GetTextPartFlattener(cKey);
         }
 
-        // add text tre filters if specified in Options:TextTreeFilterKeys
-        section = Configuration.GetSection(
-            entry.OptionsPath + ":TextTreeFilterKeys");
-        if (section.Exists())
+        // add text tree filters if specified in Options:TextTreeFilterKeys
+        foreach (string cKey in GetReferences(entry.OptionsPath,
+            "TextTreeFilterKeys", "TextTreeFilters"))
         {
-            foreach (string cKey in section.Get<string[]>()!)
-            {
-                ITextTreeFilter? filter = GetTextTreeFilter(cKey);
-                if (filter != null) composer.TextTreeFilters.Add(filter);
-            }
+            ITextTreeFilter? filter = GetTextTreeFilter(cKey);
+            if (filter != null) composer.TextTreeFilters.Add(filter);
         }
 
         // add text tree renderer if specified in Options:TextTreeRendererKey
-        section = Configuration.GetSection(
-        entry.OptionsPath + ":TextTreeRendererKey");
-        if (section.Exists())
+        foreach (string cKey in GetReferences(entry.OptionsPath,
+            "TextTreeRendererKey", "TextTreeRenderers"))
         {
-            string cKey = section.Get<string>()!;
             composer.TextTreeRenderer = GetTextTreeRenderer(cKey);
         }
 
         // add renderers if specified in Options.JsonRendererKeys
-        section = Configuration.GetSection(
-            entry.OptionsPath + ":JsonRendererKeys");
-        if (section.Exists())
+        foreach (string cKey in GetReferences(entry.OptionsPath,
+            "JsonRendererKeys", "JsonRenderers"))
         {
-            foreach (string cKey in section.Get<string[]>()!)
-            {
-                IJsonRenderer? renderer = GetJsonRenderer(cKey);
-                if (renderer != null) composer.JsonRenderers[cKey] = renderer;
-            }
+            IJsonRenderer? renderer = GetJsonRenderer(cKey);
+            if (renderer != null) composer.JsonRenderers[cKey] = renderer;
         }
+
+        // select layers if specified in Options:LayerKeys
+        HashSet<string>? layerKeys = GetLayerKeys(entry.OptionsPath);
+        if (layerKeys != null) composer.LayerKeys = layerKeys;
 
         return composer;
     }
@@ -407,6 +550,10 @@ public class CadmusRenderingFactory(IHost host) : ComponentFactory(host)
     /// </summary>
     /// <returns>The collector defined in this factory configuration,
     /// or null.</returns>
+    /// <exception cref="ComponentFactoryException">the collector is defined,
+    /// but its component was not found</exception>
     public IItemIdCollector? GetItemIdCollector() =>
-        GetComponent<IItemIdCollector>("ItemIdCollector", false);
+        Configuration.GetSection("ItemIdCollector").Exists()
+            ? GetComponent<IItemIdCollector>("ItemIdCollector", true)
+            : null;
 }
