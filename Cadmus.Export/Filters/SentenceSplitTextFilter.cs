@@ -28,7 +28,6 @@ public sealed class SentenceSplitTextFilter : TextFilter<string>,
     private bool _crLfRemoval;
     private char[] _blackOpeners;
     private char[] _blackClosers;
-    private bool _inBlack;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SentenceSplitTextFilter"/>
@@ -78,20 +77,21 @@ public sealed class SentenceSplitTextFilter : TextFilter<string>,
         // this method was borrowed from Chiron.Core
         if (start >= text.Length) return -1;
         int i = start;
+        bool inBlack = false;
+
+        // skip initial markers, which would produce an empty output
+        while (i < text.Length && _markers.Contains(text[i])) i++;
 
         do
         {
             // if we're in a black section, just look for its end
-            if (_inBlack)
+            if (inBlack)
             {
                 i = text.IndexOfAny(_blackClosers, i);
                 if (i == -1) return -1;
                 i++;    // skip section closer
+                inBlack = false;
             }
-
-            // skip initial markers, which would produce an empty output
-            while (i < text.Length && _markers.Contains(text[i])) i++;
-            if (i == text.Length) return -1;
 
             // locate next marker from here:
             while (i < text.Length)
@@ -99,7 +99,7 @@ public sealed class SentenceSplitTextFilter : TextFilter<string>,
                 // if it's a black section opener, enter the section and retry
                 if (Array.IndexOf(_blackOpeners, text[i]) > -1)
                 {
-                    _inBlack = true;
+                    inBlack = true;
                     i++;    // skip the opener
                     break;
                 }
@@ -121,7 +121,7 @@ public sealed class SentenceSplitTextFilter : TextFilter<string>,
                 // else keep searching
                 i++;
             }
-        } while (_inBlack);
+        } while (inBlack);
         return -1;
     }
 

@@ -72,6 +72,22 @@ public sealed class SentenceSplitRendererFilterTest
         Assert.Equal("Hello (can you believe?) world!\nEnd.\n", result);
     }
 
+    [Theory]
+    [InlineData("A (b? c) d. E. F.", "A (b? c) d.\nE.\nF.\n")]
+    [InlineData("A (b). C. (D? e) f! G.", "A (b).\nC.\n(D? e) f!\nG.\n")]
+    [InlineData("(A.) B. C.", "(A.) B.\nC.\n")]
+    // never closed
+    [InlineData("A. B (c. D. E.", "A.\nB (c. D. E.\n")]
+    public async Task Apply_TextAfterBlack_Split(string text, string expected)
+    {
+        SentenceSplitTextFilter filter = GetFilter(true);
+
+        Assert.Equal(expected, (await filter.ApplyAsync(text))?.ToString());
+        // the filter is reused for many texts
+        Assert.Equal("X.\nY.\n",
+            (await filter.ApplyAsync("X. Y."))?.ToString());
+    }
+
     [Fact]
     public async Task Apply_MarkersWithTrim_Split()
     {
