@@ -5,6 +5,7 @@ using Fusi.Tools.Data;
 using Proteus.Rendering;
 using Proteus.Rendering.Filters;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -27,9 +28,11 @@ public sealed class CadmusPreviewer
     private readonly ICadmusRepository? _repository;
     private readonly CadmusRenderingFactory _factory;
     private readonly BlockLinearTextTreeFilter _blockFilter;
-    // cache
-    private readonly Dictionary<string, IJsonRenderer> _jsonRenderers;
-    private readonly Dictionary<string, ITextPartFlattener> _flatteners;
+    // cache: this is thread-safe because in the API the same previewer is
+    // shared by concurrent requests
+    private readonly ConcurrentDictionary<string, IJsonRenderer> _jsonRenderers;
+    private readonly ConcurrentDictionary<string, ITextPartFlattener>
+        _flatteners;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CadmusPreviewer"/> class.
@@ -48,8 +51,8 @@ public sealed class CadmusPreviewer
         _blockFilter = new BlockLinearTextTreeFilter();
 
         // cached components
-        _jsonRenderers = [];
-        _flatteners = [];
+        _jsonRenderers = new();
+        _flatteners = new();
     }
 
     /// <summary>
@@ -236,6 +239,19 @@ public sealed class CadmusPreviewer
 
         IJsonRenderer? renderer = GetRendererFromKey(key);
 
+        // a layer can have its own role after that of its fragment type, like
+        // fr.it.vedph.comment:scholarly: unless it has a specific renderer,
+        // use that of the fragment type
+        if (renderer == null)
+        {
+            int i = roleId.IndexOf(RENDERER_KEY_SEPARATOR);
+            if (i > -1)
+            {
+                renderer = GetRendererFromKey(
+                    $"{typeId}{RENDERER_KEY_SEPARATOR}{roleId[..i]}");
+            }
+        }
+
         // extract the targeted fragment
         if (!doc.RootElement.TryGetProperty("fragments",
             out JsonElement fragments))
@@ -320,6 +336,9 @@ public sealed class CadmusPreviewer
         {
             flattener = _factory.GetTextPartFlattener(typeId);
             if (flattener == null) return [];
+            // the text must be shown even when some fragments lost their place
+            if (flattener is TokenTextPartFlattener tokenFlattener)
+                tokenFlattener.SkipInvalidLocations = true;
             _flatteners[typeId] = flattener;
         }
 

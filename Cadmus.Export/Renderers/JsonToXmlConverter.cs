@@ -79,10 +79,28 @@ public sealed class JsonToXmlConverter
         string? singularized = _singularizer.Singularize(arrayName);
 
         // If singularization fails or returns empty, use original name
-        if (string.IsNullOrEmpty(singularized))
-            return XName.Get(arrayName);
+        if (string.IsNullOrEmpty(singularized)) singularized = arrayName;
 
-        return XName.Get(singularized);
+        // the name might not be a valid XML name (e.g. a dictionary key)
+        return XName.Get(singularized.Length == 0
+            ? "_" : XmlConvert.EncodeLocalName(singularized)!);
+    }
+
+    /// <summary>
+    /// Creates an element named after the specified JSON property. Property
+    /// names are not always valid XML names, as they can be the arbitrary keys
+    /// of a dictionary (e.g. <c>1</c>). In this case, the name is encoded, and
+    /// the original name is stored in attribute <c>key</c>.
+    /// </summary>
+    /// <param name="name">The property name.</param>
+    /// <returns>Element.</returns>
+    private static XElement CreateElement(string name)
+    {
+        string encoded = XmlConvert.EncodeLocalName(name) ?? "";
+        if (encoded == name && name.Length > 0) return new XElement(name);
+
+        return new XElement(encoded.Length == 0 ? "_" : encoded,
+            new XAttribute("key", name));
     }
 
     private void ProcessJsonElement(JsonElement element,
@@ -111,8 +129,7 @@ public sealed class JsonToXmlConverter
             if (ShouldSkipProperty(property, options))
                 continue;
 
-            XName childName = XName.Get(property.Name);
-            XElement child = new(childName);
+            XElement child = CreateElement(property.Name);
 
             if (property.Value.ValueKind == JsonValueKind.Array)
             {
@@ -132,8 +149,7 @@ public sealed class JsonToXmlConverter
         string arrayName)
     {
         // Create array container element
-        XName containerName = XName.Get(arrayName);
-        XElement container = new(containerName);
+        XElement container = CreateElement(arrayName);
 
         // Get the name for individual items
         XName itemName = GetArrayItemName(arrayName, options);

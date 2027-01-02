@@ -20,6 +20,45 @@ namespace Cadmus.Export;
 [Tag("it.vedph.text-flattener.token")]
 public sealed class TokenTextPartFlattener : ITextPartFlattener
 {
+    /// <summary>
+    /// Gets or sets a value indicating whether fragments whose location does
+    /// not exist in the text should be skipped. This can happen when the text
+    /// was edited after its layers. The default is false, because an export
+    /// should not lose data without notice; previews instead set this to true,
+    /// so that the text can be displayed in any case.
+    /// </summary>
+    public bool SkipInvalidLocations { get; set; }
+
+    private static bool IsValidPoint(TokenTextPoint p, TokenTextPart part)
+    {
+        if (p.Y < 1 || p.Y > part.Lines.Count || p.X < 1) return false;
+
+        string[] tokens = part.Lines[p.Y - 1].Text.Split(' ');
+        if (p.X > tokens.Length) return false;
+
+        int length = tokens[p.X - 1].Length;
+        return length > 0 &&
+            (p.At == 0 || p.At + Math.Max(p.Run, (short)1) - 1 <= length);
+    }
+
+    private static bool IsValidLocation(string loc, TokenTextPart part)
+    {
+        TokenTextLocation l;
+        try
+        {
+            l = TokenTextLocation.Parse(loc);
+        }
+        catch (Exception ex) when (ex is FormatException or ArgumentException
+            or OverflowException)
+        {
+            return false;
+        }
+
+        return IsValidPoint(l.A, part) &&
+            (!l.IsRange || (IsValidPoint(l.B!, part) &&
+            (l.B!.Y > l.A.Y || (l.B.Y == l.A.Y && l.B.X >= l.A.X))));
+    }
+
     private static int LocateTokenEnd(string text, int index)
     {
         int i = text.IndexOfAny([' ', '\n'], index);
@@ -128,9 +167,12 @@ public sealed class TokenTextPartFlattener : ITextPartFlattener
             int frIndex = 0;
             foreach (string loc in GetFragmentLocations(part))
             {
-                AnnotatedTextRange r = GetRangeFromLoc(loc, text, ttp,
-                    $"{part.TypeId}:{part.RoleId}@{frIndex}");
-                ranges.Add(r);
+                if (!SkipInvalidLocations || IsValidLocation(loc, ttp))
+                {
+                    ranges.Add(GetRangeFromLoc(loc, text, ttp,
+                        $"{part.TypeId}:{part.RoleId}@{frIndex}"));
+                }
+                // always count the fragment, as its index is its identifier
                 frIndex++;
             }
             layerIndex++;

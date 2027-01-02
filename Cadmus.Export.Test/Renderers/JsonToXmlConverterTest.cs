@@ -36,6 +36,31 @@ public sealed class JsonToXmlConverterTest
         Assert.Empty(result.Elements());
     }
 
+    [Theory]
+    [InlineData("1")]
+    [InlineData("a b")]
+    [InlineData("$date")]
+    [InlineData("http://x.org/1")]
+    [InlineData("")]
+    public void Convert_InvalidXmlName_Encoded(string name)
+    {
+        JsonToXmlConverter converter = new();
+
+        XElement result = converter.Convert(
+            $$"""{ "{{name}}": "x", "notes": { "{{name}}": ["y"] }, "ok": 1 }""");
+
+        XElement element = result.Elements().First();
+        Assert.Equal(name, element.Attribute("key")?.Value);
+        Assert.Equal("x", element.Value);
+        element = Assert.Single(result.Element("notes")!.Elements());
+        Assert.Equal(name, element.Attribute("key")?.Value);
+        Assert.Equal("y", Assert.Single(element.Elements()).Value);
+        // valid names are not changed
+        Assert.Empty(result.Element("ok")!.Attributes());
+        // the result is well-formed
+        XElement.Parse(result.ToString());
+    }
+
     [Fact]
     public void Convert_SimpleProperties_CreatesElements()
     {

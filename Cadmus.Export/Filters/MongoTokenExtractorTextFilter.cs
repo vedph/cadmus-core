@@ -3,6 +3,7 @@ using Cadmus.Core.Storage;
 using Cadmus.General.Parts;
 using Fusi.Tools.Configuration;
 using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Reflection;
@@ -28,8 +29,13 @@ public sealed class MongoTokenExtractorTextFilter : TextFilter<string>,
     private MongoTokenExtractorRendererFilterOptions? _options;
     private Regex? _locRegex;
 
-    private string? _itemId;
-    private TokenTextPart? _part;
+    // base text of the last item, cached for a short time so that changes to
+    // it have effect. This is replaced as a whole because a filter can be
+    // shared among concurrent previews.
+    private sealed record CachedText(string ItemId, TokenTextPart Part,
+        long Time);
+    private static readonly TimeSpan _cacheSpan = TimeSpan.FromSeconds(5);
+    private CachedText? _cached;
 
     /// <summary>
     /// Configures this filter with the specified options.
@@ -40,6 +46,28 @@ public sealed class MongoTokenExtractorTextFilter : TextFilter<string>,
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _locRegex = new Regex(_options.LocationPattern, RegexOptions.Compiled);
+    }
+
+    /// <summary>
+    /// Gets the text at the specified location. When this does not exist,
+    /// e.g. because the text was edited after its layers, the location itself
+    /// is returned in place of its text.
+    /// </summary>
+    private string GetLocationText(TokenTextPart part, string loc)
+    {
+        try
+        {
+            return part.GetText(TokenTextLocation.Parse(loc),
+                _options?.WholeToken == true,
+                _options?.StartMarker!,
+                _options?.EndMarker!);
+        }
+        catch (Exception ex) when (ex is ArgumentException
+            or FormatException or OverflowException
+            or IndexOutOfRangeException)
+        {
+            return loc;
+        }
     }
 
     private static TokenTextPart? GetTokenTextPart(string itemId,
@@ -79,17 +107,17 @@ public sealed class MongoTokenExtractorTextFilter : TextFilter<string>,
 
         // get base text part
         TokenTextPart? part;
-        if (_itemId == itemId)
+        CachedText? cached = _cached;
+        if (cached?.ItemId == itemId &&
+            Stopwatch.GetElapsedTime(cached.Time) < _cacheSpan)
         {
-            part = _part!;
+            part = cached.Part;
         }
         else
         {
             part = GetTokenTextPart(itemId, repository);
             if (part == null) return text;
-            // cache the item's base text part
-            _itemId = itemId;
-            _part = part;
+            _cached = new CachedText(itemId, part, Stopwatch.GetTimestamp());
         }
 
         return _locRegex.Replace(text, (m) =>
@@ -98,11 +126,7 @@ public sealed class MongoTokenExtractorTextFilter : TextFilter<string>,
             if (string.IsNullOrEmpty(loc)) return m.Groups[1].Value;
 
             // extract
-            TokenTextLocation tl = TokenTextLocation.Parse(loc);
-            string text = part.GetText(tl,
-                _options?.WholeToken == true,
-                _options?.StartMarker!,
-                _options?.EndMarker!);
+            string text = GetLocationText(part, loc);
 
             // cut if required
             if (_options?.TextCutting == true)

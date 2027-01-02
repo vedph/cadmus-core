@@ -9,6 +9,56 @@ namespace Cadmus.Export.Test;
 
 public sealed class TokenTextPartFlattenerTest
 {
+    [Theory]
+    // not existing line, token, character
+    [InlineData("3.1")]
+    [InlineData("1.3")]
+    [InlineData("1.1@4")]
+    [InlineData("1.1@3x2")]
+    [InlineData("1.1-3.1")]
+    [InlineData("2.1-1.1")]
+    [InlineData("")]
+    [InlineData("x")]
+    public void Flatten_SkipInvalidLocations_Skipped(string location)
+    {
+        TokenTextLayerPart<ApparatusLayerFragment> layer = new();
+        layer.Fragments.Add(new ApparatusLayerFragment
+        {
+            Location = location
+        });
+        layer.Fragments.Add(new ApparatusLayerFragment { Location = "2.2" });
+
+        Tuple<string, IList<AnnotatedTextRange>> result =
+            new TokenTextPartFlattener { SkipInvalidLocations = true }
+            .Flatten(GetSampleTextPart(), [layer]);
+
+        // the index of the other fragment does not change
+        AnnotatedTextRange range = Assert.Single(result.Item2);
+        Assert.EndsWith("@1", Assert.Single(range.FragmentIds));
+        Assert.Equal(16, range.Start);
+        Assert.Equal(17, range.End);
+    }
+
+    [Theory]
+    [InlineData("1.1", 0, 2)]
+    [InlineData("1.2@5", 8, 8)]
+    [InlineData("1.1@2x2", 1, 2)]
+    [InlineData("1.2-2.2", 4, 17)]
+    public void Flatten_SkipInvalidLocations_ValidKept(string location,
+        int start, int end)
+    {
+        TokenTextLayerPart<ApparatusLayerFragment> layer = new();
+        layer.Fragments.Add(new ApparatusLayerFragment
+        {
+            Location = location
+        });
+        AnnotatedTextRange range = Assert.Single(
+            new TokenTextPartFlattener { SkipInvalidLocations = true }
+            .Flatten(GetSampleTextPart(), [layer]).Item2);
+        Assert.Equal(start, range.Start);
+        Assert.Equal(end, range.End);
+    }
+
     internal static TokenTextPart GetTextPart(IList<string> lines)
     {
         TokenTextPart part = new();

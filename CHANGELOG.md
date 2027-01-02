@@ -1,5 +1,16 @@
 # History
 
+## 19.0.1
+
+- 2027-01-02: previews:
+  - the preview profile of the API now covers all the generic parts and fragments (general, philology, codicology, epigraphy, geography, iconography, imaging, lexicography, taxonomy store). It is built from the scripts in the [cadmus-previews](https://github.com/vedph/cadmus-previews) repository, and requires the styles found there (`styles/preview-styles.css`) in the frontend. Tags, types, etc. are shown with their thesauri values.
+  - 🐛 `JsonToXmlConverter`: properties whose name is not a valid XML name (e.g. the keys of a dictionary like the notes of flags or quires) no more cause an error. Their name is encoded, and the original one is in attribute `key`.
+  - 🐛 `MongoThesTextFilter` and `MongoTokenExtractorTextFilter` can be used by concurrent requests, like in the API, where a preview might get the text of another item. Also, their data are cached for a short time only, so that changes to thesauri and base texts no more require a restart.
+  - 🐛 `CadmusPreviewer` can be used by concurrent requests. Before this, its cache of renderers was not thread-safe.
+  - 🐛 the preview of a layered text no more fails when the location of a fragment does not exist in the text, e.g. because the text was edited after its layers. Such fragments are just not linked to the text (see the new property `TokenTextPartFlattener.SkipInvalidLocations`; exports are not affected).
+  - 🐛 `MongoTokenExtractorTextFilter` no more fails when a location does not exist in the text: the location itself is displayed in place of its text.
+  - 🐛 the fragments of a layer having its own role (e.g. `fr.it.vedph.comment:scholarly`) are rendered like those of the same type, unless there is a specific renderer for that role.
+
 ## 19.0.0
 
 - 2027-01-01: rendering configuration (`CadmusRenderingFactory`):
